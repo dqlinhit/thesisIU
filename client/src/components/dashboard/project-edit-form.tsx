@@ -46,9 +46,10 @@ export default function ProjectEditForm({ project, onSuccess }: ProjectEditFormP
   });
 
   // Get current project developers
-  const { data: currentDevelopers } = useQuery<User[]>({
+  useQuery<User[]>({
     queryKey: [`/api/projects/${project.id}/developers`],
     onSuccess: (data) => {
+      // Set the developerIds field with the current developers' IDs
       form.setValue(
         "developerIds",
         data.map((dev) => dev.id)

@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type Project } from "@shared/schema";
 import { Loader2, Plus } from "lucide-react";
 import ProjectForm from "./project-form";
+import { useState } from "react";
 
 export default function ProjectList({
   selectedProject,
@@ -20,6 +21,8 @@ export default function ProjectList({
   onSelectProject: (project: Project | null) => void;
 }) {
   const { user } = useAuth();
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+
   const { data: projects, isLoading } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
   });
@@ -37,7 +40,7 @@ export default function ProjectList({
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Projects</h2>
         {user?.role === "manager" && (
-          <Dialog>
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
               <Button size="sm" variant="outline">
                 <Plus className="h-4 w-4 mr-2" />
@@ -48,7 +51,7 @@ export default function ProjectList({
               <DialogHeader>
                 <DialogTitle>Create Project</DialogTitle>
               </DialogHeader>
-              <ProjectForm />
+              <ProjectForm onSuccess={() => setIsDialogOpen(false)} />
             </DialogContent>
           </Dialog>
         )}

@@ -37,10 +37,19 @@ export default function ProjectForm({ onSuccess }: ProjectFormProps) {
 
   const createProject = useMutation({
     mutationFn: async (data: FormValues) => {
-      const res = await apiRequest("POST", "/api/projects", data);
-      return res.json();
+      console.log("Creating project with data:", data);
+      try {
+        const res = await apiRequest("POST", "/api/projects", data);
+        const json = await res.json();
+        console.log("Project creation response:", json);
+        return json as Project;
+      } catch (error) {
+        console.error("Project creation API error:", error);
+        throw error;
+      }
     },
     onSuccess: (project: Project) => {
+      console.log("Project created successfully:", project);
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
       toast({
         title: "Success",
@@ -50,6 +59,7 @@ export default function ProjectForm({ onSuccess }: ProjectFormProps) {
       onSuccess?.();
     },
     onError: (error: Error) => {
+      console.error("Project creation error:", error);
       toast({
         title: "Error",
         description: error.message,
@@ -58,10 +68,19 @@ export default function ProjectForm({ onSuccess }: ProjectFormProps) {
     },
   });
 
+  const onSubmit = async (data: FormValues) => {
+    console.log("Form submitted with data:", data);
+    try {
+      await createProject.mutateAsync(data);
+    } catch (error) {
+      console.error("Form submission error:", error);
+    }
+  };
+
   return (
     <Form {...form}>
       <form
-        onSubmit={form.handleSubmit((data) => createProject.mutate(data))}
+        onSubmit={form.handleSubmit(onSubmit)}
         className="space-y-4"
       >
         <FormField

@@ -17,6 +17,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type Project, type UserStory } from "@shared/schema";
 import { Loader2, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import UserStoryForm from "./user-story-form";
 
 export default function BacklogBoard({ project }: { project: Project }) {
   const { user } = useAuth();
@@ -64,7 +65,7 @@ export default function BacklogBoard({ project }: { project: Project }) {
               <DialogHeader>
                 <DialogTitle>Create User Story</DialogTitle>
               </DialogHeader>
-              {/* UserStoryForm component will be added here */}
+              <UserStoryForm project={project} />
             </DialogContent>
           </Dialog>
         )}

@@ -9,18 +9,25 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
-import { insertProjectSchema, type Project } from "@shared/schema";
+import { insertProjectSchema, type Project, type User } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2 } from "lucide-react";
 import { DialogClose } from "@radix-ui/react-dialog";
 import { z } from "zod";
 import { useAuth } from "@/hooks/use-auth";
 
-type FormValues = z.infer<typeof insertProjectSchema>;
+type FormValues = z.infer<typeof insertProjectSchema> & { developerIds: number[] };
 
 interface ProjectFormProps {
   onSuccess?: () => void;
@@ -31,12 +38,20 @@ export default function ProjectForm({ onSuccess }: ProjectFormProps) {
   const { user } = useAuth();
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(insertProjectSchema),
+    resolver: zodResolver(insertProjectSchema.extend({
+      developerIds: z.array(z.number()).default([])
+    })),
     defaultValues: {
       name: "",
       description: "",
       ownerId: user?.id,
+      developerIds: [],
     },
+  });
+
+  // Get all developers to populate the developers dropdown
+  const { data: developers } = useQuery<User[]>({
+    queryKey: ["/api/developers"],
   });
 
   const createProject = useMutation({
@@ -127,6 +142,41 @@ export default function ProjectForm({ onSuccess }: ProjectFormProps) {
               <FormControl>
                 <Textarea {...field} />
               </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="developerIds"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Assign Developers</FormLabel>
+              <Select
+                value={field.value.join(",")}
+                onValueChange={(value) => {
+                  field.onChange(
+                    value ? value.split(",").map(Number) : []
+                  );
+                }}
+                multiple
+              >
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select developers" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {developers?.map((developer) => (
+                    <SelectItem 
+                      key={developer.id} 
+                      value={developer.id.toString()}
+                    >
+                      {developer.username}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <FormMessage />
             </FormItem>
           )}

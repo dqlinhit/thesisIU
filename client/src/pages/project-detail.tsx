@@ -1,4 +1,4 @@
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { LogOut, Plus } from "lucide-react";
@@ -16,6 +16,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { DndProvider } from 'react-dnd';
+import { HTML5Backend } from 'react-dnd-html5-backend';
+import { TaskList } from "@/components/dashboard/task-list";
+import { TaskForm } from "@/components/dashboard/task-form";
+
 
 export default function ProjectDetail() {
   const { user, logoutMutation } = useAuth();
@@ -52,8 +57,8 @@ export default function ProjectDetail() {
       <header className="border-b">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <Button 
-              variant="ghost" 
+            <Button
+              variant="ghost"
               className="font-semibold"
               onClick={() => setLocation("/")}
             >
@@ -96,24 +101,60 @@ export default function ProjectDetail() {
                 <div className="space-y-6">
                   <div className="flex items-center justify-between">
                     <h3 className="text-lg font-semibold">Sprint Management</h3>
-                    {user?.role === "manager" && (
-                      <Dialog>
-                        <DialogTrigger asChild>
-                          <Button size="sm">
-                            <Plus className="h-4 w-4 mr-2" />
-                            New Sprint
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent>
-                          <DialogHeader>
-                            <DialogTitle>Create New Sprint</DialogTitle>
-                          </DialogHeader>
-                          <SprintForm projectId={projectId} />
-                        </DialogContent>
-                      </Dialog>
-                    )}
+                    <div className="flex gap-2">
+                      {user?.role === "manager" && (
+                        <>
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button size="sm">
+                                <Plus className="h-4 w-4 mr-2" />
+                                New Task
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                              <DialogHeader>
+                                <DialogTitle>Create New Task</DialogTitle>
+                              </DialogHeader>
+                              <TaskForm projectId={projectId} />
+                            </DialogContent>
+                          </Dialog>
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button size="sm">
+                                <Plus className="h-4 w-4 mr-2" />
+                                New Sprint
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                              <DialogHeader>
+                                <DialogTitle>Create New Sprint</DialogTitle>
+                              </DialogHeader>
+                              <SprintForm projectId={projectId} />
+                            </DialogContent>
+                          </Dialog>
+                        </>
+                      )}
+                    </div>
                   </div>
-                  <SprintList projectId={projectId} />
+
+                  <DndProvider backend={HTML5Backend}>
+                    <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                      <div className="lg:col-span-1">
+                        <Card>
+                          <CardHeader>
+                            <CardTitle>Backlog</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <TaskList projectId={projectId} sprintId={null} droppable />
+                          </CardContent>
+                        </Card>
+                      </div>
+
+                      <div className="lg:col-span-3">
+                        <SprintList projectId={projectId} />
+                      </div>
+                    </div>
+                  </DndProvider>
                 </div>
               </TabsContent>
 

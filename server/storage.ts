@@ -24,6 +24,7 @@ export interface IStorage {
   getTasks(projectId: number): Promise<Task[]>;
   createTask(task: InsertTask): Promise<Task>;
   updateTaskStatus(id: number, status: Task["status"]): Promise<Task>;
+  updateTaskSprint(id: number, sprintId: number | null): Promise<Task>;
 
   sessionStore: session.Store;
 
@@ -138,6 +139,15 @@ export class DatabaseStorage implements IStorage {
     const [task] = await db
       .update(tasks)
       .set({ status })
+      .where(eq(tasks.id, id))
+      .returning();
+    return task;
+  }
+
+  async updateTaskSprint(id: number, sprintId: number | null): Promise<Task> {
+    const [task] = await db
+      .update(tasks)
+      .set({ sprintId })
       .where(eq(tasks.id, id))
       .returning();
     return task;

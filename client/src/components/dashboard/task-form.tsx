@@ -20,7 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
-import { insertTaskSchema, type Project, type Task, type User } from "@shared/schema";
+import { insertTaskSchema, type Task, type User } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2 } from "lucide-react";
 import { DialogClose } from "@radix-ui/react-dialog";
@@ -28,7 +28,11 @@ import { z } from "zod";
 
 type FormValues = z.infer<typeof insertTaskSchema>;
 
-export default function TaskForm({ project }: { project: Project }) {
+interface TaskFormProps {
+  projectId: number;
+}
+
+export function TaskForm({ projectId }: TaskFormProps) {
   const { toast } = useToast();
   const form = useForm<FormValues>({
     resolver: zodResolver(insertTaskSchema),
@@ -36,8 +40,9 @@ export default function TaskForm({ project }: { project: Project }) {
       title: "",
       description: "",
       status: "todo" as const,
-      projectId: project.id,
+      projectId,
       assigneeId: 0,
+      storyPoints: 0,
     },
   });
 
@@ -50,14 +55,14 @@ export default function TaskForm({ project }: { project: Project }) {
     mutationFn: async (data: FormValues) => {
       const res = await apiRequest(
         "POST",
-        `/api/projects/${project.id}/tasks`,
+        `/api/projects/${projectId}/tasks`,
         data
       );
       return res.json();
     },
     onSuccess: (task: Task) => {
       queryClient.invalidateQueries({
-        queryKey: [`/api/projects/${project.id}/tasks`],
+        queryKey: [`/api/projects/${projectId}/tasks`],
       });
       toast({
         title: "Success",
@@ -137,6 +142,25 @@ export default function TaskForm({ project }: { project: Project }) {
 
         <FormField
           control={form.control}
+          name="storyPoints"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Story Points</FormLabel>
+              <FormControl>
+                <Input 
+                  type="number" 
+                  min={0}
+                  {...field}
+                  onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
           name="status"
           render={({ field }) => (
             <FormItem>
@@ -178,3 +202,5 @@ export default function TaskForm({ project }: { project: Project }) {
     </Form>
   );
 }
+
+export default TaskForm;

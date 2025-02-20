@@ -18,13 +18,21 @@ export const sprints = pgTable("sprints", {
     .references(() => projects.id),
 });
 
-export const sprintTasks = pgTable("sprint_tasks", {
+// Tasks table with added sprintId
+export const tasks = pgTable("tasks", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  status: text("status", { enum: ["todo", "in_progress", "completed"] }).notNull(),
+  projectId: integer("project_id")
+    .notNull()
+    .references(() => projects.id),
+  assigneeId: integer("assignee_id")
+    .notNull()
+    .references(() => users.id),
+  storyPoints: integer("story_points").notNull(),
   sprintId: integer("sprint_id")
-    .notNull()
     .references(() => sprints.id),
-  taskId: integer("task_id")
-    .notNull()
-    .references(() => tasks.id),
 });
 
 // Existing tables remain unchanged
@@ -53,21 +61,6 @@ export const projectDevelopers = pgTable("project_developers", {
     .references(() => users.id),
 });
 
-// Existing tasks table with added storyPoints
-export const tasks = pgTable("tasks", {
-  id: serial("id").primaryKey(),
-  title: text("title").notNull(),
-  description: text("description").notNull(),
-  status: text("status", { enum: ["todo", "in_progress", "completed"] }).notNull(),
-  projectId: integer("project_id")
-    .notNull()
-    .references(() => projects.id),
-  assigneeId: integer("assignee_id")
-    .notNull()
-    .references(() => users.id),
-  storyPoints: integer("story_points").notNull(),
-});
-
 // Relations
 export const projectRelations = relations(projects, ({ many, one }) => ({
   developers: many(projectDevelopers),
@@ -76,14 +69,22 @@ export const projectRelations = relations(projects, ({ many, one }) => ({
     references: [users.id],
   }),
   sprints: many(sprints),
+  tasks: many(tasks),
 }));
 
 export const sprintRelations = relations(sprints, ({ many }) => ({
-  tasks: many(sprintTasks),
+  tasks: many(tasks),
 }));
 
-export const taskRelations = relations(tasks, ({ many }) => ({
-  sprints: many(sprintTasks),
+export const taskRelations = relations(tasks, ({ one }) => ({
+  sprint: one(sprints, {
+    fields: [tasks.sprintId],
+    references: [sprints.id],
+  }),
+  project: one(projects, {
+    fields: [tasks.projectId],
+    references: [projects.id],
+  }),
 }));
 
 // Existing relations remain unchanged

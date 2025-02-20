@@ -1,105 +1,90 @@
-import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask } from "@shared/schema";
-import createMemoryStore from "memorystore";
+import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, users, projects, tasks } from "@shared/schema";
+import { db } from "./db";
+import { eq } from "drizzle-orm";
 import session from "express-session";
+import connectPg from "connect-pg-simple";
+import { pool } from "./db";
 
-const MemoryStore = createMemoryStore(session);
+const PostgresSessionStore = connectPg(session);
 
 export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
-  
+
   getProject(id: number): Promise<Project | undefined>;
   getProjects(userId: number): Promise<Project[]>;
   createProject(project: InsertProject): Promise<Project>;
-  
+
   getTask(id: number): Promise<Task | undefined>;
   getTasks(projectId: number): Promise<Task[]>;
   createTask(task: InsertTask): Promise<Task>;
   updateTaskStatus(id: number, status: Task["status"]): Promise<Task>;
-  
+
   sessionStore: session.SessionStore;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<number, User>;
-  private projects: Map<number, Project>;
-  private tasks: Map<number, Task>;
-  private currentUserId: number;
-  private currentProjectId: number;
-  private currentTaskId: number;
+export class DatabaseStorage implements IStorage {
   readonly sessionStore: session.SessionStore;
 
   constructor() {
-    this.users = new Map();
-    this.projects = new Map();
-    this.tasks = new Map();
-    this.currentUserId = 1;
-    this.currentProjectId = 1;
-    this.currentTaskId = 1;
-    this.sessionStore = new MemoryStore({
-      checkPeriod: 86400000,
+    this.sessionStore = new PostgresSessionStore({
+      pool,
+      createTableIfMissing: true,
     });
   }
 
   async getUser(id: number): Promise<User | undefined> {
-    return this.users.get(id);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = this.currentUserId++;
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db.insert(users).values(insertUser).returning();
     return user;
   }
 
   async getProject(id: number): Promise<Project | undefined> {
-    return this.projects.get(id);
+    const [project] = await db.select().from(projects).where(eq(projects.id, id));
+    return project;
   }
 
   async getProjects(userId: number): Promise<Project[]> {
-    return Array.from(this.projects.values()).filter(
-      (project) => project.ownerId === userId,
-    );
+    return db.select().from(projects).where(eq(projects.ownerId, userId));
   }
 
   async createProject(insertProject: InsertProject): Promise<Project> {
-    const id = this.currentProjectId++;
-    const project: Project = { ...insertProject, id };
-    this.projects.set(id, project);
+    const [project] = await db.insert(projects).values(insertProject).returning();
     return project;
   }
 
   async getTask(id: number): Promise<Task | undefined> {
-    return this.tasks.get(id);
+    const [task] = await db.select().from(tasks).where(eq(tasks.id, id));
+    return task;
   }
 
   async getTasks(projectId: number): Promise<Task[]> {
-    return Array.from(this.tasks.values()).filter(
-      (task) => task.projectId === projectId,
-    );
+    return db.select().from(tasks).where(eq(tasks.projectId, projectId));
   }
 
   async createTask(insertTask: InsertTask): Promise<Task> {
-    const id = this.currentTaskId++;
-    const task: Task = { ...insertTask, id };
-    this.tasks.set(id, task);
+    const [task] = await db.insert(tasks).values(insertTask).returning();
     return task;
   }
 
   async updateTaskStatus(id: number, status: Task["status"]): Promise<Task> {
-    const task = await this.getTask(id);
-    if (!task) throw new Error("Task not found");
-    const updatedTask = { ...task, status };
-    this.tasks.set(id, updatedTask);
-    return updatedTask;
+    const [task] = await db
+      .update(tasks)
+      .set({ status })
+      .where(eq(tasks.id, id))
+      .returning();
+    return task;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

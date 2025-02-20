@@ -9,7 +9,6 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -19,6 +18,13 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2 } from "lucide-react";
 import { DialogClose } from "@radix-ui/react-dialog";
 import { z } from "zod";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type FormValues = z.infer<typeof updateProjectSchema>;
 
@@ -40,7 +46,7 @@ export default function ProjectEditForm({ project, onSuccess }: ProjectEditFormP
     },
   });
 
-  // Get all developers
+  // Get all developers to populate the developers dropdown
   const { data: developers } = useQuery<User[]>({
     queryKey: ["/api/developers"],
   });
@@ -48,11 +54,10 @@ export default function ProjectEditForm({ project, onSuccess }: ProjectEditFormP
   // Get current project developers
   const { data: currentDevelopers } = useQuery<User[]>({
     queryKey: [`/api/projects/${project.id}/developers`],
-    onSuccess: (developers) => {
-      // Set the initial developer IDs in the form
+    onSuccess: (data) => {
       form.setValue(
         "developerIds",
-        developers.map((dev) => dev.id)
+        data.map((dev) => dev.id)
       );
     },
   });
@@ -84,8 +89,6 @@ export default function ProjectEditForm({ project, onSuccess }: ProjectEditFormP
       });
     },
   });
-
-  const currentDeveloperIds = currentDevelopers?.map(dev => dev.id) || [];
 
   return (
     <Form {...form}>
@@ -124,28 +127,34 @@ export default function ProjectEditForm({ project, onSuccess }: ProjectEditFormP
         <FormField
           control={form.control}
           name="developerIds"
-          render={() => (
+          render={({ field }) => (
             <FormItem>
               <FormLabel>Assign Developers</FormLabel>
-              <div className="space-y-2">
-                {developers?.map((developer) => (
-                  <div key={developer.id} className="flex items-center space-x-2">
-                    <Checkbox
-                      checked={currentDeveloperIds.includes(developer.id)}
-                      onCheckedChange={(checked) => {
-                        const currentIds = form.getValues().developerIds;
-                        const newIds = checked
-                          ? [...currentIds, developer.id]
-                          : currentIds.filter(id => id !== developer.id);
-                        form.setValue("developerIds", newIds);
-                      }}
-                    />
-                    <span className="text-sm">
-                      {developer.username} ({developer.role})
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <Select
+                value={field.value.join(",")}
+                onValueChange={(value) => {
+                  field.onChange(
+                    value ? value.split(",").map(Number) : []
+                  );
+                }}
+                multiple
+              >
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select developers" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {developers?.map((developer) => (
+                    <SelectItem 
+                      key={developer.id} 
+                      value={developer.id.toString()}
+                    >
+                      {developer.username}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <FormMessage />
             </FormItem>
           )}

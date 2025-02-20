@@ -18,11 +18,14 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2 } from "lucide-react";
 import { DialogClose } from "@radix-ui/react-dialog";
 import { z } from "zod";
+import { useRef } from "react";
 
 type FormValues = z.infer<typeof insertProjectSchema>;
 
 export default function ProjectForm() {
   const { toast } = useToast();
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
   const form = useForm<FormValues>({
     resolver: zodResolver(insertProjectSchema),
     defaultValues: {
@@ -42,6 +45,8 @@ export default function ProjectForm() {
         title: "Success",
         description: "Project created successfully",
       });
+      form.reset();
+      closeButtonRef.current?.click();
     },
     onError: (error: Error) => {
       toast({
@@ -85,7 +90,7 @@ export default function ProjectForm() {
           )}
         />
         <div className="flex justify-end gap-4">
-          <DialogClose asChild>
+          <DialogClose ref={closeButtonRef} asChild>
             <Button variant="outline" type="button">
               Cancel
             </Button>

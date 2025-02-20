@@ -25,6 +25,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2, Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useToast } from "@/hooks/use-toast";
 
 export default function UserStoryForm({
   project,
@@ -33,6 +34,7 @@ export default function UserStoryForm({
   project: Project;
   onSuccess?: () => void;
 }) {
+  const { toast } = useToast();
   const form = useForm({
     resolver: zodResolver(insertUserStorySchema),
     defaultValues: {
@@ -51,16 +53,30 @@ export default function UserStoryForm({
       const res = await apiRequest(
         "POST",
         `/api/projects/${project.id}/user-stories`,
-        data,
+        form.getValues() // Use getValues() to get the form data
       );
+      if (!res.ok) {
+        throw new Error('Failed to create user story');
+      }
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: [`/api/projects/${project.id}/user-stories`],
       });
+      toast({
+        title: "Success",
+        description: "User story created successfully",
+      });
       form.reset();
       onSuccess?.();
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to create user story. Please try again.",
+        variant: "destructive",
+      });
     },
   });
 
@@ -233,7 +249,7 @@ export default function UserStoryForm({
                           variant="ghost"
                           onClick={() =>
                             field.onChange(
-                              field.value.filter((_, i) => i !== index),
+                              field.value.filter((_, i) => i !== index)
                             )
                           }
                         >

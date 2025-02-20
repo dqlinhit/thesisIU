@@ -18,6 +18,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2 } from "lucide-react";
 import { DialogClose } from "@radix-ui/react-dialog";
 import { z } from "zod";
+import { useAuth } from "@/hooks/use-auth";
 
 type FormValues = z.infer<typeof insertProjectSchema>;
 
@@ -27,11 +28,14 @@ interface ProjectFormProps {
 
 export default function ProjectForm({ onSuccess }: ProjectFormProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
+
   const form = useForm<FormValues>({
     resolver: zodResolver(insertProjectSchema),
     defaultValues: {
       name: "",
       description: "",
+      ownerId: user?.id,
     },
   });
 
@@ -39,7 +43,10 @@ export default function ProjectForm({ onSuccess }: ProjectFormProps) {
     mutationFn: async (data: FormValues) => {
       console.log("Creating project with data:", data);
       try {
-        const res = await apiRequest("POST", "/api/projects", data);
+        const res = await apiRequest("POST", "/api/projects", {
+          ...data,
+          ownerId: user?.id,
+        });
         const json = await res.json();
         console.log("Project creation response:", json);
         return json as Project;
@@ -69,19 +76,25 @@ export default function ProjectForm({ onSuccess }: ProjectFormProps) {
   });
 
   const onSubmit = async (data: FormValues) => {
+    if (!user?.id) {
+      toast({
+        title: "Error",
+        description: "You must be logged in to create a project",
+        variant: "destructive",
+      });
+      return;
+    }
+
     console.log("Form submitted with data:", data);
     try {
-      await createProject.mutateAsync(data);
+      await createProject.mutateAsync({
+        ...data,
+        ownerId: user.id,
+      });
     } catch (error) {
       console.error("Form submission error:", error);
     }
   };
-
-  console.log("Form state:", {
-    isValid: form.formState.isValid,
-    errors: form.formState.errors,
-    isDirty: form.formState.isDirty,
-  });
 
   return (
     <Form {...form}>
@@ -126,13 +139,7 @@ export default function ProjectForm({ onSuccess }: ProjectFormProps) {
           </DialogClose>
           <Button 
             type="submit" 
-            disabled={createProject.isPending}
-            onClick={() => {
-              console.log("Submit button clicked");
-              if (!form.formState.isValid) {
-                console.log("Form validation errors:", form.formState.errors);
-              }
-            }}
+            disabled={createProject.isPending || !user?.id}
           >
             {createProject.isPending && (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />

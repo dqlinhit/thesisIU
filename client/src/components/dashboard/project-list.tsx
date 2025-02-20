@@ -14,11 +14,9 @@ import ProjectForm from "./project-form";
 import { useState } from "react";
 
 export default function ProjectList({
-  selectedProject,
   onSelectProject,
 }: {
-  selectedProject: Project | null;
-  onSelectProject: (project: Project | null) => void;
+  onSelectProject: (project: Project) => void;
 }) {
   const { user } = useAuth();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -61,7 +59,7 @@ export default function ProjectList({
         {projects?.map((project) => (
           <Button
             key={project.id}
-            variant={selectedProject?.id === project.id ? "default" : "outline"}
+            variant="outline"
             className="w-full justify-start"
             onClick={() => onSelectProject(project)}
           >

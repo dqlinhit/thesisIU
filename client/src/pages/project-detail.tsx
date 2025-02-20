@@ -1,0 +1,79 @@
+import { Card, CardContent } from "@/components/ui/card";
+import { useAuth } from "@/hooks/use-auth";
+import { Button } from "@/components/ui/button";
+import { LogOut } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { type Project } from "@shared/schema";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useParams } from "wouter";
+
+export default function ProjectDetail() {
+  const { user, logoutMutation } = useAuth();
+  const params = useParams();
+  const projectId = parseInt(params.projectId);
+
+  const { data: project, isLoading } = useQuery<Project>({
+    queryKey: [`/api/projects/${projectId}`],
+  });
+
+  if (!project) return null;
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="border-b">
+        <div className="container mx-auto px-4 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <h1 className="text-xl font-semibold">{project.name}</h1>
+            <span className="text-sm text-muted-foreground">
+              Logged in as {user?.username} ({user?.role})
+            </span>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => logoutMutation.mutate()}
+            disabled={logoutMutation.isPending}
+          >
+            <LogOut className="h-4 w-4 mr-2" />
+            Logout
+          </Button>
+        </div>
+      </header>
+
+      <main className="container mx-auto px-4 py-8">
+        <Card>
+          <CardContent className="p-6">
+            <Tabs defaultValue="dashboard">
+              <TabsList className="grid w-full grid-cols-4">
+                <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
+                <TabsTrigger value="backlog">Backlog & Sprint Board</TabsTrigger>
+                <TabsTrigger value="team">Team</TabsTrigger>
+                <TabsTrigger value="retrospective">Retrospective</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="dashboard" className="mt-6">
+                <h3 className="text-lg font-semibold mb-4">Project Dashboard</h3>
+                <p className="text-muted-foreground">{project.description}</p>
+              </TabsContent>
+
+              <TabsContent value="backlog" className="mt-6">
+                <h3 className="text-lg font-semibold mb-4">Backlog & Sprint Board</h3>
+                <p className="text-muted-foreground">Sprint planning and backlog management coming soon.</p>
+              </TabsContent>
+
+              <TabsContent value="team" className="mt-6">
+                <h3 className="text-lg font-semibold mb-4">Team Members</h3>
+                <p className="text-muted-foreground">Team management features coming soon.</p>
+              </TabsContent>
+
+              <TabsContent value="retrospective" className="mt-6">
+                <h3 className="text-lg font-semibold mb-4">Project Retrospective</h3>
+                <p className="text-muted-foreground">Retrospective tools coming soon.</p>
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
+      </main>
+    </div>
+  );
+}

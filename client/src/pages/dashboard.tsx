@@ -4,13 +4,11 @@ import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";
 import ProjectList from "@/components/dashboard/project-list";
-import TaskList from "@/components/dashboard/task-list";
-import { useState } from "react";
-import { type Project } from "@shared/schema";
+import { useLocation } from "wouter";
 
 export default function Dashboard() {
   const { user, logoutMutation } = useAuth();
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [, setLocation] = useLocation();
 
   return (
     <div className="min-h-screen bg-background">
@@ -35,28 +33,17 @@ export default function Dashboard() {
       </header>
 
       <main className="container mx-auto px-4 py-8">
-        <div className="grid md:grid-cols-[300px_1fr] gap-8">
-          <Card>
-            <CardContent className="p-4">
-              <ProjectList
-                selectedProject={selectedProject}
-                onSelectProject={setSelectedProject}
-              />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-4">
-              {selectedProject ? (
-                <TaskList project={selectedProject} />
-              ) : (
-                <div className="text-center py-8 text-muted-foreground">
-                  Select a project to view tasks
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+        <Card className="max-w-md mx-auto">
+          <CardContent className="p-4">
+            <ProjectList
+              onSelectProject={(project) => {
+                if (project) {
+                  setLocation(`/projects/${project.id}`);
+                }
+              }}
+            />
+          </CardContent>
+        </Card>
       </main>
     </div>
   );

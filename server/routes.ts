@@ -13,24 +13,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(projects);
   });
 
+  app.get("/api/projects/:projectId", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    const project = await storage.getProject(Number(req.params.projectId));
+    if (!project) return res.status(404).send("Project not found");
+    res.json(project);
+  });
+
   app.post("/api/projects", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     if (req.user.role !== "manager") return res.sendStatus(403);
-    
+
     const parsed = insertProjectSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).send(parsed.error.message);
-    
+
     const project = await storage.createProject({
       ...parsed.data,
       ownerId: req.user.id,
     });
     res.status(201).json(project);
-  });
-
-  app.get("/api/projects/:projectId/tasks", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
-    const tasks = await storage.getTasks(Number(req.params.projectId));
-    res.json(tasks);
   });
 
   app.post("/api/projects/:projectId/tasks", async (req, res) => {

@@ -18,13 +18,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2 } from "lucide-react";
 import { DialogClose } from "@radix-ui/react-dialog";
 import { z } from "zod";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { MultiSelect } from "@/components/ui/multi-select";
 
 type FormValues = z.infer<typeof updateProjectSchema>;
 
@@ -130,31 +124,21 @@ export default function ProjectEditForm({ project, onSuccess }: ProjectEditFormP
           render={({ field }) => (
             <FormItem>
               <FormLabel>Assign Developers</FormLabel>
-              <Select
-                value={field.value.join(",")}
-                onValueChange={(value) => {
-                  field.onChange(
-                    value ? value.split(",").map(Number) : []
-                  );
-                }}
-                multiple
-              >
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select developers" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {developers?.map((developer) => (
-                    <SelectItem 
-                      key={developer.id} 
-                      value={developer.id.toString()}
-                    >
-                      {developer.username}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <FormControl>
+                <MultiSelect
+                  options={
+                    developers?.map((dev) => ({
+                      label: `${dev.username} (${dev.role})`,
+                      value: dev.id.toString(),
+                    })) ?? []
+                  }
+                  selected={field.value.map(String)}
+                  onChange={(values) => {
+                    field.onChange(values.map(Number));
+                  }}
+                  placeholder="Select developers..."
+                />
+              </FormControl>
               <FormMessage />
             </FormItem>
           )}

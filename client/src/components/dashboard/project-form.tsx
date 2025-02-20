@@ -9,13 +9,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { useToast } from "@/hooks/use-toast";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -56,22 +50,13 @@ export default function ProjectForm({ onSuccess }: ProjectFormProps) {
 
   const createProject = useMutation({
     mutationFn: async (data: FormValues) => {
-      console.log("Creating project with data:", data);
-      try {
-        const res = await apiRequest("POST", "/api/projects", {
-          ...data,
-          ownerId: user?.id,
-        });
-        const json = await res.json();
-        console.log("Project creation response:", json);
-        return json as Project;
-      } catch (error) {
-        console.error("Project creation API error:", error);
-        throw error;
-      }
+      const res = await apiRequest("POST", "/api/projects", {
+        ...data,
+        ownerId: user?.id,
+      });
+      return res.json();
     },
-    onSuccess: (project: Project) => {
-      console.log("Project created successfully:", project);
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
       toast({
         title: "Success",
@@ -81,7 +66,6 @@ export default function ProjectForm({ onSuccess }: ProjectFormProps) {
       onSuccess?.();
     },
     onError: (error: Error) => {
-      console.error("Project creation error:", error);
       toast({
         title: "Error",
         description: error.message,
@@ -90,34 +74,10 @@ export default function ProjectForm({ onSuccess }: ProjectFormProps) {
     },
   });
 
-  const onSubmit = async (data: FormValues) => {
-    if (!user?.id) {
-      toast({
-        title: "Error",
-        description: "You must be logged in to create a project",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    console.log("Form submitted with data:", data);
-    try {
-      await createProject.mutateAsync({
-        ...data,
-        ownerId: user.id,
-      });
-    } catch (error) {
-      console.error("Form submission error:", error);
-    }
-  };
-
   return (
     <Form {...form}>
       <form
-        onSubmit={(e) => {
-          console.log("Form submit event triggered");
-          form.handleSubmit(onSubmit)(e);
-        }}
+        onSubmit={form.handleSubmit((data) => createProject.mutate(data))}
         className="space-y-4"
       >
         <FormField
@@ -133,6 +93,7 @@ export default function ProjectForm({ onSuccess }: ProjectFormProps) {
             </FormItem>
           )}
         />
+
         <FormField
           control={form.control}
           name="description"
@@ -146,41 +107,33 @@ export default function ProjectForm({ onSuccess }: ProjectFormProps) {
             </FormItem>
           )}
         />
+
         <FormField
           control={form.control}
           name="developerIds"
           render={({ field }) => (
             <FormItem>
               <FormLabel>Assign Developers</FormLabel>
-              <Select
-                value={field.value.join(",")}
-                onValueChange={(value) => {
-                  field.onChange(
-                    value ? value.split(",").map(Number) : []
-                  );
-                }}
-                multiple
-              >
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select developers" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {developers?.map((developer) => (
-                    <SelectItem 
-                      key={developer.id} 
-                      value={developer.id.toString()}
-                    >
-                      {developer.username}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <FormControl>
+                <MultiSelect
+                  options={
+                    developers?.map((dev) => ({
+                      label: `${dev.username} (${dev.role})`,
+                      value: dev.id.toString(),
+                    })) ?? []
+                  }
+                  selected={field.value.map(String)}
+                  onChange={(values) => {
+                    field.onChange(values.map(Number));
+                  }}
+                  placeholder="Select developers..."
+                />
+              </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
+
         <div className="flex justify-end gap-4">
           <DialogClose asChild>
             <Button variant="outline" type="button">

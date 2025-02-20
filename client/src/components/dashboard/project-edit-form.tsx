@@ -19,6 +19,7 @@ import { Loader2 } from "lucide-react";
 import { DialogClose } from "@radix-ui/react-dialog";
 import { z } from "zod";
 import { MultiSelect } from "@/components/ui/multi-select";
+import React from 'react';
 
 type FormValues = z.infer<typeof updateProjectSchema>;
 
@@ -30,32 +31,35 @@ interface ProjectEditFormProps {
 export default function ProjectEditForm({ project, onSuccess }: ProjectEditFormProps) {
   const { toast } = useToast();
 
-  const form = useForm<FormValues>({
-    resolver: zodResolver(updateProjectSchema),
-    defaultValues: {
-      name: project.name,
-      description: project.description,
-      ownerId: project.ownerId,
-      developerIds: [],
-    },
-  });
-
   // Get all developers to populate the developers dropdown
   const { data: developers } = useQuery<User[]>({
     queryKey: ["/api/developers"],
   });
 
   // Get current project developers
-  useQuery<User[]>({
+  const { data: currentDevelopers, isLoading: isLoadingDevelopers } = useQuery<User[]>({
     queryKey: [`/api/projects/${project.id}/developers`],
-    onSuccess: (data) => {
-      // Set the developerIds field with the current developers' IDs
-      form.setValue(
-        "developerIds",
-        data.map((dev) => dev.id)
-      );
+  });
+
+  const form = useForm<FormValues>({
+    resolver: zodResolver(updateProjectSchema),
+    defaultValues: {
+      name: project.name,
+      description: project.description,
+      ownerId: project.ownerId,
+      developerIds: currentDevelopers?.map(dev => dev.id) || [],
     },
   });
+
+  // Update form values when current developers are loaded
+  React.useEffect(() => {
+    if (currentDevelopers) {
+      form.setValue(
+        "developerIds",
+        currentDevelopers.map((dev) => dev.id)
+      );
+    }
+  }, [currentDevelopers, form]);
 
   const updateProject = useMutation({
     mutationFn: async (data: FormValues) => {
@@ -84,6 +88,14 @@ export default function ProjectEditForm({ project, onSuccess }: ProjectEditFormP
       });
     },
   });
+
+  if (isLoadingDevelopers) {
+    return (
+      <div className="flex justify-center py-4">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <Form {...form}>

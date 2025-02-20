@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, type UpdateProject, users, projects, tasks, projectDevelopers } from "@shared/schema";
+import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, type UpdateProject, type Sprint, type InsertSprint, users, projects, tasks, projectDevelopers, sprints } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
 import session from "express-session";
@@ -17,7 +17,7 @@ export interface IStorage {
   getProjects(userId: number): Promise<Project[]>;
   createProject(project: InsertProject): Promise<Project>;
   updateProject(id: number, project: UpdateProject): Promise<Project>;
-  getProjectDevelopers(projectId: number): Promise<User[]>;
+  getProjectDevelopers(projectId: number): Promise<Omit<User, "password">[]>;
   updateProjectDevelopers(projectId: number, developerIds: number[]): Promise<void>;
 
   getTask(id: number): Promise<Task | undefined>;
@@ -26,6 +26,12 @@ export interface IStorage {
   updateTaskStatus(id: number, status: Task["status"]): Promise<Task>;
 
   sessionStore: session.Store;
+
+  // Sprint methods
+  getSprint(id: number): Promise<Sprint | undefined>;
+  getSprints(projectId: number): Promise<Sprint[]>;
+  createSprint(sprint: InsertSprint): Promise<Sprint>;
+  updateSprint(id: number, sprint: Partial<InsertSprint>): Promise<Sprint>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -83,7 +89,7 @@ export class DatabaseStorage implements IStorage {
     return project;
   }
 
-  async getProjectDevelopers(projectId: number): Promise<User[]> {
+  async getProjectDevelopers(projectId: number): Promise<Omit<User, "password">[]> {
     const developers = await db
       .select({
         id: users.id,
@@ -135,6 +141,29 @@ export class DatabaseStorage implements IStorage {
       .where(eq(tasks.id, id))
       .returning();
     return task;
+  }
+
+  async getSprint(id: number): Promise<Sprint | undefined> {
+    const [sprint] = await db.select().from(sprints).where(eq(sprints.id, id));
+    return sprint;
+  }
+
+  async getSprints(projectId: number): Promise<Sprint[]> {
+    return db.select().from(sprints).where(eq(sprints.projectId, projectId));
+  }
+
+  async createSprint(insertSprint: InsertSprint): Promise<Sprint> {
+    const [sprint] = await db.insert(sprints).values(insertSprint).returning();
+    return sprint;
+  }
+
+  async updateSprint(id: number, updateSprint: Partial<InsertSprint>): Promise<Sprint> {
+    const [sprint] = await db
+      .update(sprints)
+      .set(updateSprint)
+      .where(eq(sprints.id, id))
+      .returning();
+    return sprint;
   }
 }
 

@@ -3,6 +3,31 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { relations } from "drizzle-orm";
 
+// New Sprint Planning tables
+export const sprints = pgTable("sprints", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  goal: text("goal").notNull(),
+  capacity: integer("capacity").notNull(),
+  velocity: integer("velocity"),
+  status: text("status", { enum: ["planned", "active", "completed"] }).notNull(),
+  projectId: integer("project_id")
+    .notNull()
+    .references(() => projects.id),
+});
+
+export const sprintTasks = pgTable("sprint_tasks", {
+  sprintId: integer("sprint_id")
+    .notNull()
+    .references(() => sprints.id),
+  taskId: integer("task_id")
+    .notNull()
+    .references(() => tasks.id),
+});
+
+// Existing tables remain unchanged
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
@@ -28,6 +53,7 @@ export const projectDevelopers = pgTable("project_developers", {
     .references(() => users.id),
 });
 
+// Existing tasks table with added storyPoints
 export const tasks = pgTable("tasks", {
   id: serial("id").primaryKey(),
   title: text("title").notNull(),
@@ -39,17 +65,28 @@ export const tasks = pgTable("tasks", {
   assigneeId: integer("assignee_id")
     .notNull()
     .references(() => users.id),
+  storyPoints: integer("story_points").notNull(),
 });
 
-// Define relations
+// Relations
 export const projectRelations = relations(projects, ({ many, one }) => ({
   developers: many(projectDevelopers),
   owner: one(users, {
     fields: [projects.ownerId],
     references: [users.id],
   }),
+  sprints: many(sprints),
 }));
 
+export const sprintRelations = relations(sprints, ({ many }) => ({
+  tasks: many(sprintTasks),
+}));
+
+export const taskRelations = relations(tasks, ({ many }) => ({
+  sprints: many(sprintTasks),
+}));
+
+// Existing relations remain unchanged
 export const userRelations = relations(users, ({ many }) => ({
   projects: many(projectDevelopers),
 }));
@@ -65,6 +102,12 @@ export const projectDeveloperRelations = relations(projectDevelopers, ({ one }) 
   }),
 }));
 
+// Schemas
+export const insertSprintSchema = createInsertSchema(sprints).extend({
+  startDate: z.string().transform((str) => new Date(str)),
+  endDate: z.string().transform((str) => new Date(str)),
+});
+
 export const insertUserSchema = createInsertSchema(users).extend({
   role: z.enum(["developer", "manager"]),
 });
@@ -76,10 +119,13 @@ export const updateProjectSchema = insertProjectSchema.extend({
   developerIds: z.array(z.number()),
 });
 
+// Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
+export type Sprint = typeof sprints.$inferSelect;
+export type InsertSprint = z.infer<typeof insertSprintSchema>;
 export type InsertProject = z.infer<typeof insertProjectSchema>;
 export type UpdateProject = z.infer<typeof updateProjectSchema>;
 export type InsertTask = z.infer<typeof insertTaskSchema>;

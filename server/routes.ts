@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { setupAuth } from "./auth";
 import { storage } from "./storage";
-import { insertProjectSchema, insertTaskSchema, updateProjectSchema } from "@shared/schema";
+import { insertProjectSchema, insertTaskSchema, updateProjectSchema, insertSprintSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   setupAuth(app);
@@ -86,6 +86,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
       req.body.status,
     );
     res.json(updatedTask);
+  });
+
+  // Sprint routes
+  app.get("/api/projects/:projectId/sprints", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    const sprints = await storage.getSprints(Number(req.params.projectId));
+    res.json(sprints);
+  });
+
+  app.post("/api/projects/:projectId/sprints", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    if (req.user.role !== "manager") return res.sendStatus(403);
+
+    const parsed = insertSprintSchema.safeParse({
+      ...req.body,
+      projectId: Number(req.params.projectId),
+    });
+    if (!parsed.success) return res.status(400).send(parsed.error.message);
+
+    const sprint = await storage.createSprint(parsed.data);
+    res.status(201).json(sprint);
+  });
+
+  app.patch("/api/projects/:projectId/sprints/:sprintId", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    if (req.user.role !== "manager") return res.sendStatus(403);
+
+    const sprint = await storage.getSprint(Number(req.params.sprintId));
+    if (!sprint) return res.status(404).send("Sprint not found");
+
+    const parsed = insertSprintSchema.partial().safeParse(req.body);
+    if (!parsed.success) return res.status(400).send(parsed.error.message);
+
+    const updatedSprint = await storage.updateSprint(sprint.id, parsed.data);
+    res.json(updatedSprint);
   });
 
   const httpServer = createServer(app);

@@ -1,12 +1,21 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
-import { LogOut } from "lucide-react";
+import { LogOut, Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { type Project } from "@shared/schema";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useParams, useLocation } from "wouter";
 import ProjectSwitcher from "@/components/dashboard/project-switcher";
+import { SprintList } from "@/components/dashboard/SprintList";
+import { SprintForm } from "@/components/dashboard/SprintForm";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 export default function ProjectDetail() {
   const { user, logoutMutation } = useAuth();
@@ -84,8 +93,28 @@ export default function ProjectDetail() {
               </TabsContent>
 
               <TabsContent value="backlog" className="mt-6">
-                <h3 className="text-lg font-semibold mb-4">Backlog & Sprint Board</h3>
-                <p className="text-muted-foreground">Sprint planning and backlog management coming soon.</p>
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-semibold">Sprint Management</h3>
+                    {user?.role === "manager" && (
+                      <Dialog>
+                        <DialogTrigger asChild>
+                          <Button size="sm">
+                            <Plus className="h-4 w-4 mr-2" />
+                            New Sprint
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                          <DialogHeader>
+                            <DialogTitle>Create New Sprint</DialogTitle>
+                          </DialogHeader>
+                          <SprintForm projectId={projectId} />
+                        </DialogContent>
+                      </Dialog>
+                    )}
+                  </div>
+                  <SprintList projectId={projectId} />
+                </div>
               </TabsContent>
 
               <TabsContent value="team" className="mt-6">

@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type Project } from "@shared/schema";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useParams, useLocation } from "wouter";
+import ProjectSwitcher from "@/components/dashboard/project-switcher";
 
 export default function ProjectDetail() {
   const { user, logoutMutation } = useAuth();
@@ -42,7 +43,14 @@ export default function ProjectDetail() {
       <header className="border-b">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <h1 className="text-xl font-semibold">{project.name}</h1>
+            <Button 
+              variant="ghost" 
+              className="font-semibold"
+              onClick={() => setLocation("/")}
+            >
+              Project Manager
+            </Button>
+            <ProjectSwitcher currentProjectId={projectId} />
             <span className="text-sm text-muted-foreground">
               Logged in as {user?.username} ({user?.role})
             </span>

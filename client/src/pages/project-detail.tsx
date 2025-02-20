@@ -5,18 +5,37 @@ import { LogOut } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { type Project } from "@shared/schema";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useParams } from "wouter";
+import { useParams, useLocation } from "wouter";
 
 export default function ProjectDetail() {
   const { user, logoutMutation } = useAuth();
   const params = useParams();
-  const projectId = parseInt(params.projectId);
+  const [, setLocation] = useLocation();
 
-  const { data: project, isLoading } = useQuery<Project>({
+  // Validate and parse projectId
+  const projectId = params.projectId ? parseInt(params.projectId) : null;
+
+  if (!projectId || isNaN(projectId)) {
+    setLocation("/");
+    return null;
+  }
+
+  const { data: project, isLoading, error } = useQuery<Project>({
     queryKey: [`/api/projects/${projectId}`],
   });
 
-  if (!project) return null;
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  if (error || !project) {
+    setLocation("/");
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-background">

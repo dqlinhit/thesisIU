@@ -49,11 +49,11 @@ export default function UserStoryForm({
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: typeof form.getValues) => {
+    mutationFn: async (values: typeof form.getValues) => {
       const res = await apiRequest(
         "POST",
         `/api/projects/${project.id}/user-stories`,
-        form.getValues() // Use getValues() to get the form data
+        values
       );
       if (!res.ok) {
         throw new Error('Failed to create user story');

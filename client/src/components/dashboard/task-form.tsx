@@ -37,12 +37,12 @@ export default function TaskForm({ project }: { project: Project }) {
       description: "",
       status: "todo" as const,
       projectId: project.id,
-      assigneeId: undefined,
+      assigneeId: 0,
     },
   });
 
   // Get all users to populate assignee dropdown
-  const { data: users, isLoading: loadingUsers } = useQuery<User[]>({
+  const { data: users } = useQuery<User[]>({
     queryKey: ["/api/users"],
   });
 
@@ -63,7 +63,6 @@ export default function TaskForm({ project }: { project: Project }) {
         title: "Success",
         description: "Task created successfully",
       });
-      form.reset();
     },
     onError: (error: Error) => {
       toast({
@@ -116,7 +115,7 @@ export default function TaskForm({ project }: { project: Project }) {
               <FormLabel>Assignee</FormLabel>
               <Select
                 onValueChange={(value) => field.onChange(Number(value))}
-                value={field.value?.toString()}
+                defaultValue={field.value.toString()}
               >
                 <FormControl>
                   <SelectTrigger>
@@ -144,7 +143,7 @@ export default function TaskForm({ project }: { project: Project }) {
               <FormLabel>Status</FormLabel>
               <Select
                 onValueChange={field.onChange}
-                value={field.value}
+                defaultValue={field.value}
               >
                 <FormControl>
                   <SelectTrigger>
@@ -168,7 +167,7 @@ export default function TaskForm({ project }: { project: Project }) {
               Cancel
             </Button>
           </DialogClose>
-          <Button type="submit" disabled={createTask.isPending || loadingUsers}>
+          <Button type="submit" disabled={createTask.isPending}>
             {createTask.isPending && (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             )}

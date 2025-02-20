@@ -1,3 +1,4 @@
+import * as React from "react";
 import { type Sprint } from "@shared/schema";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -57,7 +58,7 @@ export function SprintList({ projectId }: SprintListProps) {
                 {format(new Date(sprint.startDate), "MMM d")} -{" "}
                 {format(new Date(sprint.endDate), "MMM d, yyyy")}
               </div>
-              
+
               <div className="mt-2">
                 <div className="text-sm font-medium">Goal</div>
                 <div className="text-sm text-muted-foreground">{sprint.goal}</div>

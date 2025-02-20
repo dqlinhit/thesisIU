@@ -65,11 +65,18 @@ export default function UserStoryForm({
         data
       );
       if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
+        const errorData = await res.json().catch(() => {
+          // If we can't parse JSON, get the text content
+          return res.text().then(text => {
+            console.error("Raw response:", text); // Debug log
+            return {};
+          });
+        });
         console.error("API Error:", errorData); // Debug log
         throw new Error(errorData.message || "Failed to create user story");
       }
-      return res.json();
+      const responseData = await res.json();
+      return responseData;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({

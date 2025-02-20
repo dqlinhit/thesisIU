@@ -77,10 +77,19 @@ export default function ProjectForm({ onSuccess }: ProjectFormProps) {
     }
   };
 
+  console.log("Form state:", {
+    isValid: form.formState.isValid,
+    errors: form.formState.errors,
+    isDirty: form.formState.isDirty,
+  });
+
   return (
     <Form {...form}>
       <form
-        onSubmit={form.handleSubmit(onSubmit)}
+        onSubmit={(e) => {
+          console.log("Form submit event triggered");
+          form.handleSubmit(onSubmit)(e);
+        }}
         className="space-y-4"
       >
         <FormField
@@ -115,7 +124,16 @@ export default function ProjectForm({ onSuccess }: ProjectFormProps) {
               Cancel
             </Button>
           </DialogClose>
-          <Button type="submit" disabled={createProject.isPending}>
+          <Button 
+            type="submit" 
+            disabled={createProject.isPending}
+            onClick={() => {
+              console.log("Submit button clicked");
+              if (!form.formState.isValid) {
+                console.log("Form validation errors:", form.formState.errors);
+              }
+            }}
+          >
             {createProject.isPending && (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             )}

@@ -9,8 +9,9 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery } from "@tanstack/react-query";
 import { type Project } from "@shared/schema";
-import { Loader2, Plus } from "lucide-react";
+import { Loader2, Plus, Edit } from "lucide-react";
 import ProjectForm from "./project-form";
+import ProjectEditForm from "./project-edit-form";
 import { useState } from "react";
 
 export default function ProjectList({
@@ -19,7 +20,9 @@ export default function ProjectList({
   onSelectProject: (project: Project) => void;
 }) {
   const { user } = useAuth();
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
 
   const { data: projects, isLoading } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
@@ -38,7 +41,7 @@ export default function ProjectList({
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Projects</h2>
         {user?.role === "manager" && (
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
             <DialogTrigger asChild>
               <Button size="sm" variant="outline">
                 <Plus className="h-4 w-4 mr-2" />
@@ -49,7 +52,7 @@ export default function ProjectList({
               <DialogHeader>
                 <DialogTitle>Create Project</DialogTitle>
               </DialogHeader>
-              <ProjectForm onSuccess={() => setIsDialogOpen(false)} />
+              <ProjectForm onSuccess={() => setIsCreateDialogOpen(false)} />
             </DialogContent>
           </Dialog>
         )}
@@ -57,14 +60,48 @@ export default function ProjectList({
 
       <div className="space-y-2">
         {projects?.map((project) => (
-          <Button
-            key={project.id}
-            variant="outline"
-            className="w-full justify-start"
-            onClick={() => onSelectProject(project)}
-          >
-            {project.name}
-          </Button>
+          <div key={project.id} className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              className="flex-1 justify-start"
+              onClick={() => onSelectProject(project)}
+            >
+              {project.name}
+            </Button>
+            {user?.role === "manager" && user.id === project.ownerId && (
+              <Dialog
+                open={isEditDialogOpen && selectedProject?.id === project.id}
+                onOpenChange={(open) => {
+                  setIsEditDialogOpen(open);
+                  if (!open) setSelectedProject(null);
+                }}
+              >
+                <DialogTrigger asChild>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setSelectedProject(project)}
+                  >
+                    <Edit className="h-4 w-4" />
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Edit Project</DialogTitle>
+                  </DialogHeader>
+                  {selectedProject && (
+                    <ProjectEditForm
+                      project={selectedProject}
+                      onSuccess={() => {
+                        setIsEditDialogOpen(false);
+                        setSelectedProject(null);
+                      }}
+                    />
+                  )}
+                </DialogContent>
+              </Dialog>
+            )}
+          </div>
         ))}
       </div>
     </div>

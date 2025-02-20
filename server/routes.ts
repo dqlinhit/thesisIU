@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { setupAuth } from "./auth";
 import { storage } from "./storage";
-import { insertProjectSchema, insertTaskSchema } from "@shared/schema";
+import { insertProjectSchema, insertTaskSchema, updateProjectSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   setupAuth(app);
@@ -20,6 +20,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(project);
   });
 
+  app.get("/api/projects/:projectId/developers", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    const developers = await storage.getProjectDevelopers(Number(req.params.projectId));
+    res.json(developers);
+  });
+
+  app.get("/api/developers", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    const developers = await storage.getDevelopers();
+    res.json(developers);
+  });
+
   app.post("/api/projects", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     if (req.user.role !== "manager") return res.sendStatus(403);
@@ -34,26 +46,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.status(201).json(project);
   });
 
+  app.patch("/api/projects/:projectId", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    if (req.user.role !== "manager") return res.sendStatus(403);
+
+    const project = await storage.getProject(Number(req.params.projectId));
+    if (!project) return res.status(404).send("Project not found");
+    if (project.ownerId !== req.user.id) return res.sendStatus(403);
+
+    const parsed = updateProjectSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).send(parsed.error.message);
+
+    const updatedProject = await storage.updateProject(project.id, parsed.data);
+    res.json(updatedProject);
+  });
+
   app.post("/api/projects/:projectId/tasks", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     if (req.user.role !== "manager") return res.sendStatus(403);
-    
+
     const parsed = insertTaskSchema.safeParse({
       ...req.body,
       projectId: Number(req.params.projectId),
     });
     if (!parsed.success) return res.status(400).send(parsed.error.message);
-    
+
     const task = await storage.createTask(parsed.data);
     res.status(201).json(task);
   });
 
   app.patch("/api/tasks/:taskId/status", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
-    
+
     const task = await storage.getTask(Number(req.params.taskId));
     if (!task) return res.status(404).send("Task not found");
-    
+
     const updatedTask = await storage.updateTaskStatus(
       task.id,
       req.body.status,

@@ -1,6 +1,6 @@
-import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, users, projects, tasks } from "@shared/schema";
+import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, type UpdateProject, users, projects, tasks, projectDevelopers } from "@shared/schema";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import { pool } from "./db";
@@ -11,21 +11,25 @@ export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  getDevelopers(): Promise<User[]>;
 
   getProject(id: number): Promise<Project | undefined>;
   getProjects(userId: number): Promise<Project[]>;
   createProject(project: InsertProject): Promise<Project>;
+  updateProject(id: number, project: UpdateProject): Promise<Project>;
+  getProjectDevelopers(projectId: number): Promise<User[]>;
+  updateProjectDevelopers(projectId: number, developerIds: number[]): Promise<void>;
 
   getTask(id: number): Promise<Task | undefined>;
   getTasks(projectId: number): Promise<Task[]>;
   createTask(task: InsertTask): Promise<Task>;
   updateTaskStatus(id: number, status: Task["status"]): Promise<Task>;
 
-  sessionStore: session.SessionStore;
+  sessionStore: session.Store;
 }
 
 export class DatabaseStorage implements IStorage {
-  readonly sessionStore: session.SessionStore;
+  readonly sessionStore: session.Store;
 
   constructor() {
     this.sessionStore = new PostgresSessionStore({
@@ -49,6 +53,10 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
+  async getDevelopers(): Promise<User[]> {
+    return db.select().from(users).where(eq(users.role, "developer"));
+  }
+
   async getProject(id: number): Promise<Project | undefined> {
     const [project] = await db.select().from(projects).where(eq(projects.id, id));
     return project;
@@ -61,6 +69,49 @@ export class DatabaseStorage implements IStorage {
   async createProject(insertProject: InsertProject): Promise<Project> {
     const [project] = await db.insert(projects).values(insertProject).returning();
     return project;
+  }
+
+  async updateProject(id: number, updateProject: UpdateProject): Promise<Project> {
+    const { developerIds, ...projectData } = updateProject;
+    const [project] = await db
+      .update(projects)
+      .set(projectData)
+      .where(eq(projects.id, id))
+      .returning();
+
+    await this.updateProjectDevelopers(id, developerIds);
+    return project;
+  }
+
+  async getProjectDevelopers(projectId: number): Promise<User[]> {
+    const developers = await db
+      .select({
+        id: users.id,
+        username: users.username,
+        role: users.role,
+      })
+      .from(projectDevelopers)
+      .innerJoin(users, eq(projectDevelopers.developerId, users.id))
+      .where(eq(projectDevelopers.projectId, projectId));
+
+    return developers;
+  }
+
+  async updateProjectDevelopers(projectId: number, developerIds: number[]): Promise<void> {
+    // First, remove all existing developers
+    await db
+      .delete(projectDevelopers)
+      .where(eq(projectDevelopers.projectId, projectId));
+
+    // Then add the new developers
+    if (developerIds.length > 0) {
+      await db.insert(projectDevelopers).values(
+        developerIds.map(developerId => ({
+          projectId,
+          developerId,
+        }))
+      );
+    }
   }
 
   async getTask(id: number): Promise<Task | undefined> {

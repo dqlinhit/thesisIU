@@ -44,19 +44,30 @@ export default function UserStoryForm({
       storyPoints: 0,
       status: "new" as const,
       projectId: project.id,
-      acceptanceCriteria: [] as string[],
+      acceptanceCriteria: [],
     },
   });
 
   const createMutation = useMutation({
-    mutationFn: async (values: typeof form.getValues) => {
+    mutationFn: async (data: {
+      title: string;
+      description: string;
+      priority: number;
+      storyPoints: number;
+      status: "new" | "refined" | "ready" | "in_progress" | "done";
+      projectId: number;
+      acceptanceCriteria?: string[];
+    }) => {
+      console.log("Submitting data:", data); // Debug log
       const res = await apiRequest(
         "POST",
         `/api/projects/${project.id}/user-stories`,
-        values
+        data
       );
       if (!res.ok) {
-        throw new Error('Failed to create user story');
+        const errorData = await res.json().catch(() => ({}));
+        console.error("API Error:", errorData); // Debug log
+        throw new Error(errorData.message || "Failed to create user story");
       }
       return res.json();
     },
@@ -71,10 +82,11 @@ export default function UserStoryForm({
       form.reset();
       onSuccess?.();
     },
-    onError: (error) => {
+    onError: (error: Error) => {
+      console.error("Mutation error:", error); // Debug log
       toast({
         title: "Error",
-        description: "Failed to create user story. Please try again.",
+        description: error.message || "Failed to create user story. Please try again.",
         variant: "destructive",
       });
     },
@@ -83,7 +95,10 @@ export default function UserStoryForm({
   return (
     <Form {...form}>
       <form
-        onSubmit={form.handleSubmit((data) => createMutation.mutate(data))}
+        onSubmit={form.handleSubmit((data) => {
+          console.log("Form data:", data); // Debug log
+          createMutation.mutate(data);
+        })}
         className="space-y-4"
       >
         <FormField

@@ -7,7 +7,6 @@ import { type Project } from "@shared/schema";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useParams, useLocation } from "wouter";
 import ProjectSwitcher from "@/components/dashboard/project-switcher";
-import BacklogBoard from "@/components/dashboard/backlog-board";
 
 export default function ProjectDetail() {
   const { user, logoutMutation } = useAuth();
@@ -85,7 +84,8 @@ export default function ProjectDetail() {
               </TabsContent>
 
               <TabsContent value="backlog" className="mt-6">
-                <BacklogBoard project={project} />
+                <h3 className="text-lg font-semibold mb-4">Backlog & Sprint Board</h3>
+                <p className="text-muted-foreground">Sprint planning and backlog management coming soon.</p>
               </TabsContent>
 
               <TabsContent value="team" className="mt-6">

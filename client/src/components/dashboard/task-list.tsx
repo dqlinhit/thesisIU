@@ -1,9 +1,10 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { useQuery } from "@tanstack/react-query";
 import { type Task } from "@shared/schema";
-import { Loader2 } from "lucide-react";
+import { Loader2, Search, CheckCircle2, Circle, AlertCircle } from "lucide-react";
 import { useDrag } from 'react-dnd';
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -12,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useState } from "react";
 
 interface TaskListProps {
   projectId: number;
@@ -20,6 +22,9 @@ interface TaskListProps {
 }
 
 export function TaskList({ projectId, sprintId, droppable = true }: TaskListProps) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+
   const { data: tasks, isLoading } = useQuery<Task[]>({
     queryKey: [`/api/projects/${projectId}/tasks`],
   });
@@ -32,11 +37,16 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
     );
   }
 
-  const filteredTasks = tasks?.filter(task =>
-    sprintId === null ? !task.sprintId : task.sprintId === sprintId
-  ) || [];
+  const filteredTasks = tasks
+    ?.filter(task => sprintId === null ? !task.sprintId : task.sprintId === sprintId)
+    .filter(task => 
+      task.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      task.description.toLowerCase().includes(searchQuery.toLowerCase())
+    )
+    .filter(task => statusFilter === "all" ? true : task.status === statusFilter)
+    || [];
 
-  if (!filteredTasks.length) {
+  if (!tasks?.length) {
     return (
       <div className="text-sm text-muted-foreground text-center py-4">
         {sprintId === null ? "No tasks in backlog" : "No tasks in this sprint"}
@@ -45,15 +55,40 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
   }
 
   return (
-    <div className="space-y-2">
-      {filteredTasks.map((task) => (
-        <DraggableTaskCard
-          key={task.id}
-          task={task}
-          projectId={projectId}
-          isDraggable={droppable}
-        />
-      ))}
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <div className="relative">
+          <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search tasks..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-8"
+          />
+        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-full">
+            <SelectValue placeholder="Filter by status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Status</SelectItem>
+            <SelectItem value="todo">To Do</SelectItem>
+            <SelectItem value="in_progress">In Progress</SelectItem>
+            <SelectItem value="completed">Completed</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-2">
+        {filteredTasks.map((task) => (
+          <DraggableTaskCard
+            key={task.id}
+            task={task}
+            projectId={projectId}
+            isDraggable={droppable}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -62,6 +97,17 @@ interface DraggableTaskCardProps {
   task: Task;
   projectId: number;
   isDraggable: boolean;
+}
+
+function getStatusIcon(status: Task['status']) {
+  switch (status) {
+    case 'completed':
+      return <CheckCircle2 className="h-4 w-4 text-green-500" />;
+    case 'in_progress':
+      return <AlertCircle className="h-4 w-4 text-yellow-500" />;
+    default:
+      return <Circle className="h-4 w-4 text-gray-500" />;
+  }
 }
 
 function DraggableTaskCard({ task, projectId, isDraggable }: DraggableTaskCardProps) {
@@ -92,7 +138,10 @@ function DraggableTaskCard({ task, projectId, isDraggable }: DraggableTaskCardPr
       <Card className="hover:border-primary transition-colors">
         <CardContent className="p-4 space-y-2">
           <div className="flex items-center justify-between">
-            <h4 className="font-medium text-sm">{task.title}</h4>
+            <div className="flex items-center gap-2">
+              {getStatusIcon(task.status)}
+              <h4 className="font-medium text-sm">{task.title}</h4>
+            </div>
             <Badge variant="secondary">{task.storyPoints} pts</Badge>
           </div>
           <p className="text-sm text-muted-foreground line-clamp-2">

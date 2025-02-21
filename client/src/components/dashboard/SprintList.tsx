@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useState } from "react";
 import { type Sprint } from "@shared/schema";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,6 +9,15 @@ import { Badge } from "@/components/ui/badge";
 import { TaskList } from "./task-list";
 import { useDrop } from 'react-dnd';
 import { queryClient } from "@/lib/queryClient";
+import { Input } from "@/components/ui/input";
+import { Search, Calendar, Target, Users, Zap } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 interface SprintListProps {
   projectId: number;
@@ -25,6 +35,9 @@ const getStatusColor = (status: string) => {
 };
 
 export function SprintList({ projectId }: SprintListProps) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+
   const { data: sprints, isLoading } = useQuery<Sprint[]>({
     queryKey: [`/api/projects/${projectId}/sprints`],
   });
@@ -47,11 +60,42 @@ export function SprintList({ projectId }: SprintListProps) {
     );
   }
 
+  const filteredSprints = sprints.filter(sprint => 
+    (sprint.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+     sprint.goal.toLowerCase().includes(searchQuery.toLowerCase())) &&
+    (statusFilter === "all" ? true : sprint.status === statusFilter)
+  );
+
   return (
     <div className="space-y-6">
-      {sprints.map((sprint) => (
-        <SprintCard key={sprint.id} sprint={sprint} projectId={projectId} />
-      ))}
+      <div className="flex gap-4">
+        <div className="flex-1 relative">
+          <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search sprints..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-8"
+          />
+        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-[180px]">
+            <SelectValue placeholder="Filter by status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Status</SelectItem>
+            <SelectItem value="planned">Planned</SelectItem>
+            <SelectItem value="active">Active</SelectItem>
+            <SelectItem value="completed">Completed</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-6">
+        {filteredSprints.map((sprint) => (
+          <SprintCard key={sprint.id} sprint={sprint} projectId={projectId} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -74,7 +118,6 @@ function SprintCard({ sprint, projectId }: SprintCardProps) {
 
         if (!response.ok) throw new Error('Failed to assign task to sprint');
 
-        // Invalidate relevant queries
         queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/tasks`] });
         queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/sprints`] });
       } catch (error) {
@@ -90,27 +133,36 @@ function SprintCard({ sprint, projectId }: SprintCardProps) {
     <Card ref={drop} className={`${isOver ? 'border-primary' : ''}`}>
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-lg">{sprint.name}</CardTitle>
-          <Badge className={getStatusColor(sprint.status)}>
-            {sprint.status.charAt(0).toUpperCase() + sprint.status.slice(1)}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <CardTitle className="text-lg">{sprint.name}</CardTitle>
+            <Badge className={getStatusColor(sprint.status)}>
+              {sprint.status.charAt(0).toUpperCase() + sprint.status.slice(1)}
+            </Badge>
+          </div>
         </div>
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          <div className="text-sm text-muted-foreground">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Calendar className="h-4 w-4" />
             {format(new Date(sprint.startDate), "MMM d")} -{" "}
             {format(new Date(sprint.endDate), "MMM d, yyyy")}
           </div>
 
-          <div>
-            <div className="text-sm font-medium">Goal</div>
-            <div className="text-sm text-muted-foreground">{sprint.goal}</div>
+          <div className="flex items-start gap-2">
+            <Target className="h-4 w-4 mt-1" />
+            <div>
+              <div className="text-sm font-medium">Sprint Goal</div>
+              <div className="text-sm text-muted-foreground">{sprint.goal}</div>
+            </div>
           </div>
 
           <div>
             <div className="flex justify-between text-sm font-medium mb-2">
-              <span>Capacity Utilization</span>
+              <div className="flex items-center gap-2">
+                <Zap className="h-4 w-4" />
+                <span>Capacity Utilization</span>
+              </div>
               <span>{Math.min(100, Math.floor((sprint.velocity || 0) / sprint.capacity * 100))}%</span>
             </div>
             <Progress 
@@ -119,13 +171,15 @@ function SprintCard({ sprint, projectId }: SprintCardProps) {
           </div>
 
           <div className="flex justify-between text-sm">
-            <div>
-              <span className="font-medium">Capacity:</span>{" "}
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4" />
+              <span className="font-medium">Capacity:</span>
               <span className="text-muted-foreground">{sprint.capacity} pts</span>
             </div>
             {sprint.velocity && (
-              <div>
-                <span className="font-medium">Velocity:</span>{" "}
+              <div className="flex items-center gap-2">
+                <Zap className="h-4 w-4" />
+                <span className="font-medium">Velocity:</span>
                 <span className="text-muted-foreground">{sprint.velocity} pts</span>
               </div>
             )}

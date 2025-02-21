@@ -10,7 +10,7 @@ import { TaskList } from "./task-list";
 import { useDrop } from 'react-dnd';
 import { queryClient } from "@/lib/queryClient";
 import { Input } from "@/components/ui/input";
-import { Search, Calendar, Target, Users, Zap, Edit } from "lucide-react";
+import { Search, Calendar, Target, Users, Zap, Edit, Lock, Unlock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -72,9 +72,9 @@ export function SprintList({ projectId }: SprintListProps) {
     );
   }
 
-  const filteredSprints = sprints.filter(sprint => 
+  const filteredSprints = sprints.filter(sprint =>
     (sprint.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-     sprint.goal.toLowerCase().includes(searchQuery.toLowerCase())) &&
+      sprint.goal.toLowerCase().includes(searchQuery.toLowerCase())) &&
     (statusFilter === "all" ? true : sprint.status === statusFilter)
   );
 
@@ -105,9 +105,9 @@ export function SprintList({ projectId }: SprintListProps) {
 
       <div className="grid gap-6">
         {filteredSprints.map((sprint) => (
-          <SprintCard 
-            key={sprint.id} 
-            sprint={sprint} 
+          <SprintCard
+            key={sprint.id}
+            sprint={sprint}
             projectId={projectId}
             onEdit={() => {
               setSelectedSprint(sprint);
@@ -149,6 +149,9 @@ function SprintCard({ sprint, projectId, onEdit }: SprintCardProps) {
   const [{ isOver }, drop] = useDrop({
     accept: 'TASK',
     drop: async (item: { id: number }) => {
+      // Don't allow dropping if sprint is locked
+      if (sprint.locked) return;
+
       try {
         const response = await fetch(`/api/tasks/${item.id}/assign-sprint`, {
           method: 'PATCH',
@@ -165,13 +168,29 @@ function SprintCard({ sprint, projectId, onEdit }: SprintCardProps) {
       }
     },
     collect: (monitor) => ({
-      isOver: monitor.isOver(),
+      isOver: monitor.isOver() && !sprint.locked,
     }),
   });
 
+  const toggleLock = async () => {
+    try {
+      const response = await fetch(`/api/projects/${projectId}/sprints/${sprint.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ locked: !sprint.locked }),
+      });
+
+      if (!response.ok) throw new Error('Failed to toggle sprint lock');
+
+      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/sprints`] });
+    } catch (error) {
+      console.error('Error toggling sprint lock:', error);
+    }
+  };
+
   return (
-    <Card 
-      ref={drop} 
+    <Card
+      ref={drop}
       className={`${isOver ? 'border-primary ring-2 ring-primary/20' : ''} transition-all`}
     >
       <CardHeader className="pb-0">
@@ -182,6 +201,12 @@ function SprintCard({ sprint, projectId, onEdit }: SprintCardProps) {
               <Badge className={`${getStatusColor(sprint.status)} capitalize`}>
                 {sprint.status}
               </Badge>
+              {sprint.locked && (
+                <Badge variant="secondary">
+                  <Lock className="h-3 w-3 mr-1" />
+                  Locked
+                </Badge>
+              )}
             </div>
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Calendar className="h-4 w-4 flex-shrink-0" />
@@ -192,14 +217,30 @@ function SprintCard({ sprint, projectId, onEdit }: SprintCardProps) {
             </div>
           </div>
           {user?.role === "manager" && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              onClick={onEdit}
-            >
-              <Edit className="h-4 w-4" />
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={toggleLock}
+                title={sprint.locked ? "Unlock Sprint" : "Lock Sprint"}
+              >
+                {sprint.locked ? (
+                  <Unlock className="h-4 w-4" />
+                ) : (
+                  <Lock className="h-4 w-4" />
+                )}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={onEdit}
+                disabled={sprint.locked}
+              >
+                <Edit className="h-4 w-4" />
+              </Button>
+            </div>
           )}
         </div>
       </CardHeader>
@@ -234,8 +275,8 @@ function SprintCard({ sprint, projectId, onEdit }: SprintCardProps) {
               <span className="font-medium">Progress</span>
               <span>{Math.min(100, Math.floor((sprint.velocity || 0) / sprint.capacity * 100))}%</span>
             </div>
-            <Progress 
-              value={Math.min(100, Math.floor((sprint.velocity || 0) / sprint.capacity * 100))} 
+            <Progress
+              value={Math.min(100, Math.floor((sprint.velocity || 0) / sprint.capacity * 100))}
               className="h-2"
             />
           </div>
@@ -244,8 +285,8 @@ function SprintCard({ sprint, projectId, onEdit }: SprintCardProps) {
         <div>
           <div className="text-sm font-medium mb-3">Sprint Tasks</div>
           <div className="bg-muted/40 rounded-lg p-4">
-            <TaskList 
-              projectId={projectId} 
+            <TaskList
+              projectId={projectId}
               sprintId={sprint.id}
               droppable={false}
             />

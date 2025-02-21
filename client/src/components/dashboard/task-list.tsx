@@ -1,7 +1,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { useQuery } from "@tanstack/react-query";
 import { type Task, type User } from "@shared/schema";
-import { Loader2, Search, CheckCircle2, Circle, AlertCircle, Edit, GripVertical, ArrowUpCircle, User as UserIcon } from "lucide-react";
+import { Loader2, Search, CheckCircle2, Circle, AlertCircle, Edit, GripVertical, ArrowUpCircle, User as UserIcon, Lock } from "lucide-react";
 import { useDrag } from 'react-dnd';
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -29,13 +29,19 @@ import { Calendar as CalendarIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Separator } from "@/components/ui/separator";
 
+interface Sprint {
+  id: number;
+  locked: boolean;
+}
+
 interface TaskListProps {
   projectId: number;
   sprintId: number | null;
   droppable?: boolean;
+  sprint?: Sprint;
 }
 
-export function TaskList({ projectId, sprintId, droppable = true }: TaskListProps) {
+export function TaskList({ projectId, sprintId, droppable = true, sprint }: TaskListProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
@@ -107,12 +113,13 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
             key={task.id}
             task={task}
             projectId={projectId}
-            isDraggable={droppable}
+            isDraggable={droppable && (!sprint?.locked)}
             onEdit={() => {
               setSelectedTask(task);
               setIsEditDialogOpen(true);
             }}
             developers={developers || []}
+            sprint={sprint}
           />
         ))}
       </div>
@@ -144,9 +151,10 @@ interface DraggableTaskCardProps {
   isDraggable: boolean;
   onEdit: () => void;
   developers: User[];
+  sprint?: Sprint;
 }
 
-function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers }: DraggableTaskCardProps) {
+function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers, sprint }: DraggableTaskCardProps) {
   const { user } = useAuth();
   const [{ isDragging }, drag] = useDrag(() => ({
     type: 'TASK',
@@ -154,15 +162,25 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers }:
     collect: (monitor) => ({
       isDragging: monitor.isDragging(),
     }),
-    canDrag: () => isDraggable,
+    canDrag: () => isDraggable && (!sprint?.locked),
   }));
 
-  const updateTaskStatus = async (status: Task['status']) => {
+  const moveToBacklog = async () => {
+    if (sprint?.locked) return;
+
     try {
-      await apiRequest("PATCH", `/api/tasks/${task.id}/status`, { status });
+      const response = await fetch(`/api/tasks/${task.id}/assign-sprint`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sprintId: null }),
+      });
+
+      if (!response.ok) throw new Error('Failed to move task to backlog');
+
       queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/tasks`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/sprints`] });
     } catch (error) {
-      console.error('Error updating task status:', error);
+      console.error('Error moving task to backlog:', error);
     }
   };
 
@@ -279,6 +297,18 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers }:
                       Due: {format(new Date(task.dueDate), "MMMM d, yyyy")}
                     </TooltipContent>
                   </Tooltip>
+                )}
+
+                {sprint && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={moveToBacklog}
+                    disabled={sprint.locked}
+                    className="ml-auto"
+                  >
+                    Move to Backlog
+                  </Button>
                 )}
 
                 <div className="ml-auto flex items-center gap-2">

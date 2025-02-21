@@ -13,6 +13,7 @@ export const sprints = pgTable("sprints", {
   capacity: integer("capacity").notNull(),
   velocity: integer("velocity"),
   status: text("status", { enum: ["planned", "active", "completed"] }).notNull(),
+  locked: boolean("locked").notNull().default(false),
   projectId: integer("project_id")
     .notNull()
     .references(() => projects.id),

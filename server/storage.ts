@@ -34,7 +34,6 @@ export interface IStorage {
   getSprints(projectId: number): Promise<Sprint[]>;
   createSprint(sprint: InsertSprint): Promise<Sprint>;
   updateSprint(id: number, sprint: Partial<InsertSprint>): Promise<Sprint>;
-  reorderTasks(sprintId: number, taskIds: number[]): Promise<Task[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -185,19 +184,6 @@ export class DatabaseStorage implements IStorage {
       .where(eq(sprints.id, id))
       .returning();
     return sprint;
-  }
-
-  async reorderTasks(sprintId: number, taskIds: number[]): Promise<Task[]> {
-    const updates = taskIds.map((taskId, index) =>
-      db
-        .update(tasks)
-        .set({ order: index })
-        .where(eq(tasks.id, taskId))
-        .returning()
-    );
-
-    const updatedTasks = await Promise.all(updates);
-    return updatedTasks.map(tasks => tasks[0]);
   }
 }
 

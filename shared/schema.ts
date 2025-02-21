@@ -18,7 +18,7 @@ export const sprints = pgTable("sprints", {
     .references(() => projects.id),
 });
 
-// Tasks table with added order field
+// Tasks table with added sprintId
 export const tasks = pgTable("tasks", {
   id: serial("id").primaryKey(),
   title: text("title").notNull(),
@@ -33,7 +33,6 @@ export const tasks = pgTable("tasks", {
   storyPoints: integer("story_points").notNull(),
   sprintId: integer("sprint_id")
     .references(() => sprints.id),
-  order: integer("order").notNull().default(0),
 });
 
 // Existing tables remain unchanged

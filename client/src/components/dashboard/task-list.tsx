@@ -2,7 +2,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useQuery } from "@tanstack/react-query";
 import { type Task } from "@shared/schema";
 import { Loader2, Search, CheckCircle2, Circle, AlertCircle, Edit } from "lucide-react";
-import { useDrag, useDrop } from 'react-dnd';
+import { useDrag } from 'react-dnd';
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
@@ -20,7 +20,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { TaskForm } from "./task-form";
@@ -36,40 +36,10 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-  const [tasks, setTasks] = useState<Task[]>([]);
 
-  const { data: fetchedTasks, isLoading } = useQuery<Task[]>({
+  const { data: tasks, isLoading } = useQuery<Task[]>({
     queryKey: [`/api/projects/${projectId}/tasks`],
-    onSuccess: (data) => {
-      const sortedTasks = [...data]
-        .filter(task => sprintId === null ? !task.sprintId : task.sprintId === sprintId)
-        .sort((a, b) => a.order - b.order);
-      setTasks(sortedTasks);
-    }
   });
-
-  const moveTask = async (dragIndex: number, hoverIndex: number) => {
-    if (!sprintId) return;
-
-    const newTasks = [...tasks];
-    const [removed] = newTasks.splice(dragIndex, 1);
-    newTasks.splice(hoverIndex, 0, removed);
-    setTasks(newTasks);
-
-    try {
-      await apiRequest(
-        "POST",
-        `/api/sprints/${sprintId}/reorder`,
-        { taskIds: newTasks.map(task => task.id) }
-      );
-
-      queryClient.invalidateQueries({ 
-        queryKey: [`/api/projects/${projectId}/tasks`]
-      });
-    } catch (error) {
-      console.error("Error reordering tasks:", error);
-    }
-  };
 
   if (isLoading) {
     return (
@@ -80,6 +50,7 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
   }
 
   const filteredTasks = tasks
+    ?.filter(task => sprintId === null ? !task.sprintId : task.sprintId === sprintId)
     .filter(task => 
       task.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       task.description.toLowerCase().includes(searchQuery.toLowerCase())
@@ -87,7 +58,7 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
     .filter(task => statusFilter === "all" ? true : task.status === statusFilter)
     || [];
 
-  if (!filteredTasks.length) {
+  if (!tasks?.length) {
     return (
       <div className="text-sm text-muted-foreground text-center py-4">
         {sprintId === null ? "No tasks in backlog" : "No tasks in this sprint"}
@@ -121,18 +92,16 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
       </div>
 
       <div className="space-y-2">
-        {filteredTasks.map((task, index) => (
+        {filteredTasks.map((task) => (
           <DraggableTaskCard
             key={task.id}
             task={task}
-            index={index}
             projectId={projectId}
             isDraggable={droppable}
             onEdit={() => {
               setSelectedTask(task);
               setIsEditDialogOpen(true);
             }}
-            onMove={moveTask}
           />
         ))}
       </div>
@@ -160,11 +129,9 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
 
 interface DraggableTaskCardProps {
   task: Task;
-  index: number;
   projectId: number;
   isDraggable: boolean;
   onEdit: () => void;
-  onMove: (dragIndex: number, hoverIndex: number) => void;
 }
 
 function getStatusIcon(status: Task['status']) {
@@ -178,43 +145,16 @@ function getStatusIcon(status: Task['status']) {
   }
 }
 
-function DraggableTaskCard({ task, index, projectId, isDraggable, onEdit, onMove }: DraggableTaskCardProps) {
-  const ref = useRef<HTMLDivElement>(null);
+function DraggableTaskCard({ task, projectId, isDraggable, onEdit }: DraggableTaskCardProps) {
   const { user } = useAuth();
-
-  const [{ isDragging }, drag] = useDrag({
+  const [{ isDragging }, drag] = useDrag(() => ({
     type: 'TASK',
-    item: { id: task.id, index },
+    item: { id: task.id },
     collect: (monitor) => ({
       isDragging: monitor.isDragging(),
     }),
     canDrag: () => isDraggable,
-  });
-
-  const [, drop] = useDrop({
-    accept: 'TASK',
-    hover: (item: { id: number; index: number }, monitor) => {
-      if (!ref.current) return;
-
-      const dragIndex = item.index;
-      const hoverIndex = index;
-
-      if (dragIndex === hoverIndex) return;
-
-      const hoverBoundingRect = ref.current.getBoundingClientRect();
-      const hoverMiddleY = (hoverBoundingRect.bottom - hoverBoundingRect.top) / 2;
-      const clientOffset = monitor.getClientOffset();
-      const hoverClientY = clientOffset!.y - hoverBoundingRect.top;
-
-      if (dragIndex < hoverIndex && hoverClientY < hoverMiddleY) return;
-      if (dragIndex > hoverIndex && hoverClientY > hoverMiddleY) return;
-
-      onMove(dragIndex, hoverIndex);
-      item.index = hoverIndex;
-    },
-  });
-
-  drag(drop(ref));
+  }));
 
   const updateTaskStatus = async (status: Task['status']) => {
     try {
@@ -229,7 +169,7 @@ function DraggableTaskCard({ task, index, projectId, isDraggable, onEdit, onMove
 
   return (
     <div
-      ref={ref}
+      ref={drag}
       style={{ opacity: isDragging ? 0.5 : 1 }}
       className={`${isDraggable ? 'cursor-move' : ''}`}
     >

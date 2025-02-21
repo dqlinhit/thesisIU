@@ -22,6 +22,8 @@ interface TaskListProps {
 export function TaskList({ projectId, sprintId, droppable = true }: TaskListProps) {
   const { data: tasks, isLoading } = useQuery<Task[]>({
     queryKey: [`/api/projects/${projectId}/tasks`],
+    staleTime: 0, // Ensure we always get fresh data
+    cacheTime: 0  // Don't cache the results
   });
 
   if (isLoading) {

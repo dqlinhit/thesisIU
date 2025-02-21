@@ -1,8 +1,8 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { useQuery } from "@tanstack/react-query";
 import { type Task, type User } from "@shared/schema";
-import { Loader2, Search, CheckCircle2, Circle, AlertCircle, Edit, GripVertical, ArrowUpCircle, User as UserIcon } from "lucide-react";
-import { useDrag, useDrop } from 'react-dnd';
+import { Loader2, Search, CheckCircle2, Circle, AlertCircle, Edit, GripVertical, ArrowUpCircle, User as UserIcon, Lock } from "lucide-react";
+import { useDrag } from 'react-dnd';
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -27,6 +27,7 @@ import { TaskForm } from "./task-form";
 import { format } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Separator } from "@/components/ui/separator";
 
 interface Sprint {
   id: number;
@@ -53,33 +54,6 @@ export function TaskList({ projectId, sprintId, droppable = true, sprint }: Task
   const { data: developers, isLoading: developersLoading } = useQuery<User[]>({
     queryKey: [`/api/projects/${projectId}/developers`],
   });
-
-  // Add drop functionality for backlog (when sprintId is null)
-  const [{ isOver }, drop] = useDrop(() => ({
-    accept: 'TASK',
-    canDrop: () => droppable && sprintId === null,
-    drop: async (item: { id: number, sprintId: number | null }) => {
-      if (item.sprintId === null) return; // Already in backlog
-
-      try {
-        const response = await fetch(`/api/tasks/${item.id}/assign-sprint`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sprintId: null }),
-        });
-
-        if (!response.ok) throw new Error('Failed to move task to backlog');
-
-        queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/tasks`] });
-        queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/sprints`] });
-      } catch (error) {
-        console.error('Error moving task to backlog:', error);
-      }
-    },
-    collect: (monitor) => ({
-      isOver: monitor.isOver() && sprintId === null,
-    }),
-  }), [projectId, sprintId]);
 
   const isLoading = tasksLoading || developersLoading;
 
@@ -122,10 +96,7 @@ export function TaskList({ projectId, sprintId, droppable = true, sprint }: Task
   }
 
   return (
-    <div 
-      ref={drop}
-      className={`space-y-4 ${isOver ? 'border-2 border-dashed border-primary rounded-lg p-4' : ''}`}
-    >
+    <div className="space-y-4">
       <div className="flex flex-col sm:flex-row gap-4">
         <div className="flex-1 relative">
           <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -200,7 +171,7 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers, s
   const { user } = useAuth();
   const [{ isDragging }, drag] = useDrag(() => ({
     type: 'TASK',
-    item: { id: task.id, sprintId: task.sprintId },
+    item: { id: task.id },
     collect: (monitor) => ({
       isDragging: monitor.isDragging(),
     }),
@@ -208,6 +179,7 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers, s
   }));
 
   const updateTaskStatus = async (status: Task['status']) => {
+    // Don't allow status updates if sprint is locked
     if (sprint?.locked) return;
 
     try {
@@ -362,12 +334,12 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers, s
                   </Tooltip>
                 )}
 
-                {task.sprintId && (
+                {sprint && (
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={moveToBacklog}
-                    disabled={sprint?.locked}
+                    disabled={sprint.locked}
                     className="ml-auto"
                   >
                     Move to Backlog

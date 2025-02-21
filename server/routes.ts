@@ -85,6 +85,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.status(201).json(task);
   });
 
+  app.patch("/api/tasks/:taskId", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    const task = await storage.getTask(Number(req.params.taskId));
+    if (!task) return res.status(404).send("Task not found");
+
+    // Only allow managers or the assigned user to update the task
+    if (req.user.role !== "manager" && task.assigneeId !== req.user.id) {
+      return res.sendStatus(403);
+    }
+
+    const parsed = insertTaskSchema.partial().safeParse(req.body);
+    if (!parsed.success) return res.status(400).send(parsed.error.message);
+
+    const updatedTask = await storage.updateTask(task.id, parsed.data);
+    res.json(updatedTask);
+  });
+
   app.patch("/api/tasks/:taskId/status", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 

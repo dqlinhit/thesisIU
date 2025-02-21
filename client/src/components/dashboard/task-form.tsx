@@ -35,9 +35,9 @@ interface TaskFormProps {
 export function TaskForm({ projectId }: TaskFormProps) {
   const { toast } = useToast();
 
-  // Get all users to populate assignee dropdown
-  const { data: users, isLoading: loadingUsers } = useQuery<User[]>({
-    queryKey: ["/api/users"],
+  // Get project developers to populate assignee dropdown
+  const { data: developers, isLoading: loadingDevelopers } = useQuery<User[]>({
+    queryKey: [`/api/projects/${projectId}/developers`],
   });
 
   const form = useForm<FormValues>({
@@ -47,7 +47,7 @@ export function TaskForm({ projectId }: TaskFormProps) {
       description: "",
       status: "todo" as const,
       projectId,
-      assigneeId: undefined, // Remove default value of 0
+      assigneeId: undefined,
       storyPoints: 0,
     },
   });
@@ -79,12 +79,12 @@ export function TaskForm({ projectId }: TaskFormProps) {
     },
   });
 
-  if (loadingUsers) {
-    return <div>Loading users...</div>;
+  if (loadingDevelopers) {
+    return <div>Loading project developers...</div>;
   }
 
-  if (!users?.length) {
-    return <div>No users available to assign tasks to.</div>;
+  if (!developers?.length) {
+    return <div>No developers assigned to this project. Please add developers to the project first.</div>;
   }
 
   return (
@@ -133,13 +133,13 @@ export function TaskForm({ projectId }: TaskFormProps) {
               >
                 <FormControl>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select an assignee" />
+                    <SelectValue placeholder="Select a developer" />
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  {users?.map((user) => (
-                    <SelectItem key={user.id} value={user.id.toString()}>
-                      {user.username} ({user.role})
+                  {developers?.map((developer) => (
+                    <SelectItem key={developer.id} value={developer.id.toString()}>
+                      {developer.username} ({developer.role})
                     </SelectItem>
                   ))}
                 </SelectContent>

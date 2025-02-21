@@ -62,13 +62,22 @@ export function TaskForm({ projectId }: TaskFormProps) {
       return res.json();
     },
     onSuccess: (task: Task) => {
+      // Invalidate both tasks and sprints queries
       queryClient.invalidateQueries({
         queryKey: [`/api/projects/${projectId}/tasks`],
       });
+      queryClient.invalidateQueries({
+        queryKey: [`/api/projects/${projectId}/sprints`],
+      });
+
       toast({
         title: "Success",
         description: "Task created successfully",
       });
+
+      // Reset form and close dialog
+      form.reset();
+      document.querySelector<HTMLButtonElement>('[aria-label="Close"]')?.click();
     },
     onError: (error: Error) => {
       toast({

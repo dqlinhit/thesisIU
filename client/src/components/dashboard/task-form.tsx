@@ -34,6 +34,12 @@ interface TaskFormProps {
 
 export function TaskForm({ projectId }: TaskFormProps) {
   const { toast } = useToast();
+
+  // Get all users to populate assignee dropdown
+  const { data: users, isLoading: loadingUsers } = useQuery<User[]>({
+    queryKey: ["/api/users"],
+  });
+
   const form = useForm<FormValues>({
     resolver: zodResolver(insertTaskSchema),
     defaultValues: {
@@ -41,14 +47,9 @@ export function TaskForm({ projectId }: TaskFormProps) {
       description: "",
       status: "todo" as const,
       projectId,
-      assigneeId: 0,
+      assigneeId: undefined, // Remove default value of 0
       storyPoints: 0,
     },
-  });
-
-  // Get all users to populate assignee dropdown
-  const { data: users } = useQuery<User[]>({
-    queryKey: ["/api/users"],
   });
 
   const createTask = useMutation({
@@ -77,6 +78,14 @@ export function TaskForm({ projectId }: TaskFormProps) {
       });
     },
   });
+
+  if (loadingUsers) {
+    return <div>Loading users...</div>;
+  }
+
+  if (!users?.length) {
+    return <div>No users available to assign tasks to.</div>;
+  }
 
   return (
     <Form {...form}>
@@ -120,7 +129,7 @@ export function TaskForm({ projectId }: TaskFormProps) {
               <FormLabel>Assignee</FormLabel>
               <Select
                 onValueChange={(value) => field.onChange(Number(value))}
-                defaultValue={field.value.toString()}
+                value={field.value?.toString()}
               >
                 <FormControl>
                   <SelectTrigger>

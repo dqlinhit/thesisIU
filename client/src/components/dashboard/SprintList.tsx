@@ -80,7 +80,7 @@ export function SprintList({ projectId }: SprintListProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row gap-4 sticky top-0 bg-background z-10 pb-4">
+      <div className="flex flex-col sm:flex-row gap-4 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10 pb-4">
         <div className="flex-1 relative">
           <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
@@ -174,28 +174,28 @@ function SprintCard({ sprint, projectId, onEdit }: SprintCardProps) {
       ref={drop} 
       className={`${isOver ? 'border-primary ring-2 ring-primary/20' : ''} transition-all`}
     >
-      <CardHeader className="p-4 pb-2">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex-1 min-w-0">
-              <CardTitle className="text-lg truncate">{sprint.name}</CardTitle>
-              <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
-                <Calendar className="h-4 w-4 flex-shrink-0" />
-                <span className="truncate">
-                  {format(new Date(sprint.startDate), "MMM d")} -{" "}
-                  {format(new Date(sprint.endDate), "MMM d, yyyy")}
-                </span>
-              </div>
+      <CardHeader className="pb-0">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-3 mb-2">
+              <CardTitle className="text-xl truncate">{sprint.name}</CardTitle>
+              <Badge className={`${getStatusColor(sprint.status)} capitalize`}>
+                {sprint.status}
+              </Badge>
             </div>
-            <Badge className={`${getStatusColor(sprint.status)} capitalize`}>
-              {sprint.status}
-            </Badge>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Calendar className="h-4 w-4 flex-shrink-0" />
+              <span>
+                {format(new Date(sprint.startDate), "MMM d")} -{" "}
+                {format(new Date(sprint.endDate), "MMM d, yyyy")}
+              </span>
+            </div>
           </div>
           {user?.role === "manager" && (
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 flex-shrink-0"
+              className="h-8 w-8"
               onClick={onEdit}
             >
               <Edit className="h-4 w-4" />
@@ -204,55 +204,51 @@ function SprintCard({ sprint, projectId, onEdit }: SprintCardProps) {
         </div>
       </CardHeader>
 
-      <CardContent className="p-4 pt-2">
+      <CardContent className="grid gap-6">
         <div className="space-y-4">
           <div className="flex items-start gap-2">
             <Target className="h-4 w-4 mt-1 flex-shrink-0" />
-            <div className="min-w-0">
-              <div className="text-sm font-medium">Sprint Goal</div>
-              <div className="text-sm text-muted-foreground break-words">
-                {sprint.goal}
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex justify-between text-sm">
-              <div className="flex items-center gap-2">
-                <Users className="h-4 w-4" />
-                <span className="font-medium">Capacity:</span>
-                <span className="text-muted-foreground">{sprint.capacity} pts</span>
-              </div>
-              {sprint.velocity !== undefined && (
-                <div className="flex items-center gap-2">
-                  <Zap className="h-4 w-4" />
-                  <span className="font-medium">Velocity:</span>
-                  <span className="text-muted-foreground">{sprint.velocity} pts</span>
-                </div>
-              )}
-            </div>
-
             <div>
-              <div className="flex justify-between text-sm mb-1.5">
-                <span className="font-medium">Progress</span>
-                <span>{Math.min(100, Math.floor((sprint.velocity || 0) / sprint.capacity * 100))}%</span>
-              </div>
-              <Progress 
-                value={Math.min(100, Math.floor((sprint.velocity || 0) / sprint.capacity * 100))} 
-                className="h-2"
-              />
+              <div className="text-sm font-medium">Sprint Goal</div>
+              <div className="text-sm text-muted-foreground">{sprint.goal}</div>
             </div>
           </div>
 
-          <div className="pt-2">
-            <div className="text-sm font-medium mb-3">Sprint Tasks</div>
-            <div className="bg-muted/40 rounded-lg p-3">
-              <TaskList 
-                projectId={projectId} 
-                sprintId={sprint.id}
-                droppable={false}
-              />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4" />
+              <span className="text-sm font-medium">Capacity:</span>
+              <span className="text-sm text-muted-foreground">{sprint.capacity} pts</span>
             </div>
+            {sprint.velocity !== undefined && (
+              <div className="flex items-center gap-2">
+                <Zap className="h-4 w-4" />
+                <span className="text-sm font-medium">Velocity:</span>
+                <span className="text-sm text-muted-foreground">{sprint.velocity} pts</span>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <div className="flex justify-between text-sm mb-2">
+              <span className="font-medium">Progress</span>
+              <span>{Math.min(100, Math.floor((sprint.velocity || 0) / sprint.capacity * 100))}%</span>
+            </div>
+            <Progress 
+              value={Math.min(100, Math.floor((sprint.velocity || 0) / sprint.capacity * 100))} 
+              className="h-2"
+            />
+          </div>
+        </div>
+
+        <div>
+          <div className="text-sm font-medium mb-3">Sprint Tasks</div>
+          <div className="bg-muted/40 rounded-lg p-4">
+            <TaskList 
+              projectId={projectId} 
+              sprintId={sprint.id}
+              droppable={false}
+            />
           </div>
         </div>
       </CardContent>

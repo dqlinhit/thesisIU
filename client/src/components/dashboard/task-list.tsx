@@ -1,7 +1,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { useQuery } from "@tanstack/react-query";
 import { type Task, type User } from "@shared/schema";
-import { Loader2, Search, CheckCircle2, Circle, AlertCircle, Edit, GripVertical, ArrowUpCircle, User as UserIcon, Tag } from "lucide-react";
+import { Loader2, Search, CheckCircle2, Circle, AlertCircle, Edit, GripVertical, ArrowUpCircle, User as UserIcon } from "lucide-react";
 import { useDrag } from 'react-dnd';
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -78,7 +78,7 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row gap-4 sticky top-0 bg-background z-10 pb-4">
+      <div className="flex flex-col sm:flex-row gap-4 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10 pb-4">
         <div className="flex-1 relative">
           <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
@@ -101,7 +101,7 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
         </Select>
       </div>
 
-      <div className="space-y-2">
+      <div className="grid gap-3">
         {filteredTasks.map((task) => (
           <DraggableTaskCard
             key={task.id}
@@ -180,6 +180,17 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers }:
     }
   };
 
+  const getStatusColor = (status: Task['status']) => {
+    switch (status) {
+      case 'completed':
+        return 'bg-green-500/10 text-green-500';
+      case 'in_progress':
+        return 'bg-yellow-500/10 text-yellow-500';
+      default:
+        return 'bg-gray-500/10 text-gray-500';
+    }
+  };
+
   return (
     <div
       ref={drag}
@@ -187,19 +198,17 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers }:
       className={`${isDraggable ? 'cursor-move group' : ''}`}
     >
       <Card className="hover:border-primary transition-colors">
-        <CardContent className="p-3">
+        <CardContent className="p-4">
           <div className="flex items-start gap-3">
             {isDraggable && (
-              <div className="mt-1">
-                <GripVertical className="h-5 w-5 text-muted-foreground/40 invisible group-hover:visible flex-shrink-0" />
-              </div>
+              <GripVertical className="h-5 w-5 text-muted-foreground/40 invisible group-hover:visible mt-1 flex-shrink-0" />
             )}
 
             <div className="flex-1 min-w-0">
-              <div className="flex items-start justify-between gap-2 mb-2">
+              <div className="flex items-start justify-between gap-4 mb-3">
                 <div className="flex-1 min-w-0">
-                  <h4 className="font-medium text-sm truncate">{task.title}</h4>
-                  <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+                  <h4 className="font-medium text-base truncate">{task.title}</h4>
+                  <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
                     {task.description}
                   </p>
                 </div>
@@ -218,15 +227,17 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers }:
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 mt-3">
+              <div className="flex flex-wrap items-center gap-2">
                 <Select
                   value={task.status}
                   onValueChange={updateTaskStatus}
                 >
-                  <SelectTrigger className="h-7 px-2 w-[120px]">
-                    <SelectValue className="flex items-center gap-2">
-                      {getStatusIcon(task.status)}
-                      <span className="capitalize">{task.status.replace('_', ' ')}</span>
+                  <SelectTrigger className={`h-7 px-2 w-[130px] ${getStatusColor(task.status)}`}>
+                    <SelectValue>
+                      <div className="flex items-center gap-2">
+                        {getStatusIcon(task.status)}
+                        <span className="capitalize">{task.status.replace('_', ' ')}</span>
+                      </div>
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -270,7 +281,7 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers }:
                   </Tooltip>
                 )}
 
-                <div className="ml-auto flex items-center gap-1">
+                <div className="ml-auto flex items-center gap-2">
                   <Avatar className="h-6 w-6">
                     <AvatarFallback className="text-xs bg-primary/10">
                       {assignee ? assignee.username.charAt(0).toUpperCase() : <UserIcon className="h-4 w-4" />}

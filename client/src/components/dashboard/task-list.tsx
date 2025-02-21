@@ -78,7 +78,7 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row gap-4 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10 pb-4">
+      <div className="flex flex-col sm:flex-row gap-4">
         <div className="flex-1 relative">
           <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
@@ -89,7 +89,7 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
           />
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-full sm:w-[180px]">
+          <SelectTrigger className="w-[180px]">
             <SelectValue placeholder="Filter by status" />
           </SelectTrigger>
           <SelectContent>
@@ -101,7 +101,7 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
         </Select>
       </div>
 
-      <div className="grid gap-3">
+      <div className="space-y-3">
         {filteredTasks.map((task) => (
           <DraggableTaskCard
             key={task.id}

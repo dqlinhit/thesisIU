@@ -9,59 +9,100 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { format } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { insertSprintSchema, type InsertSprint } from "@shared/schema";
-import { queryClient } from "@/lib/queryClient";
+import { insertSprintSchema, type Sprint, type InsertSprint } from "@shared/schema";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
+import { DialogClose } from "@radix-ui/react-dialog";
 
 interface SprintFormProps {
   projectId: number;
+  initialData?: Sprint;
   onSuccess?: () => void;
 }
 
-export function SprintForm({ projectId, onSuccess }: SprintFormProps) {
+export function SprintForm({ projectId, initialData, onSuccess }: SprintFormProps) {
   const { toast } = useToast();
+  const isEditMode = !!initialData;
 
   const form = useForm<InsertSprint>({
     resolver: zodResolver(insertSprintSchema),
     defaultValues: {
-      name: "",
-      goal: "",
-      capacity: 0,
-      status: "planned",
+      name: initialData?.name ?? "",
+      goal: initialData?.goal ?? "",
+      capacity: initialData?.capacity ?? 0,
+      status: initialData?.status ?? "planned",
+      startDate: initialData?.startDate,
+      endDate: initialData?.endDate,
       projectId,
     },
   });
 
-  async function onSubmit(data: InsertSprint) {
-    try {
-      const response = await fetch(`/api/projects/${projectId}/sprints`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(data),
-      });
+  const createSprint = useMutation({
+    mutationFn: async (data: InsertSprint) => {
+      const res = await apiRequest(
+        "POST",
+        `/api/projects/${projectId}/sprints`,
+        data
+      );
+      return res.json();
+    },
+    onSuccess: (sprint: Sprint) => {
+      invalidateQueries();
+      showSuccessToast("Sprint created successfully");
+    },
+  });
 
-      if (!response.ok) {
-        throw new Error("Failed to create sprint");
-      }
+  const updateSprint = useMutation({
+    mutationFn: async (data: InsertSprint) => {
+      const res = await apiRequest(
+        "PATCH",
+        `/api/sprints/${initialData!.id}`,
+        data
+      );
+      return res.json();
+    },
+    onSuccess: (sprint: Sprint) => {
+      invalidateQueries();
+      showSuccessToast("Sprint updated successfully");
+    },
+  });
 
-      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/sprints`] });
-      toast({
-        title: "Sprint Created",
-        description: "New sprint has been created successfully.",
-      });
+  const invalidateQueries = () => {
+    queryClient.invalidateQueries({ 
+      queryKey: [`/api/projects/${projectId}/sprints`] 
+    });
+  };
 
-      form.reset();
-      onSuccess?.();
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to create sprint. Please try again.",
-        variant: "destructive",
-      });
+  const showSuccessToast = (message: string) => {
+    toast({
+      title: "Success",
+      description: message,
+    });
+
+    form.reset();
+    onSuccess?.();
+    document.querySelector<HTMLButtonElement>('[aria-label="Close"]')?.click();
+  };
+
+  const onError = (error: Error) => {
+    toast({
+      title: "Error",
+      description: error.message,
+      variant: "destructive",
+    });
+  };
+
+  const onSubmit = async (data: InsertSprint) => {
+    if (isEditMode) {
+      updateSprint.mutate(data, { onError });
+    } else {
+      createSprint.mutate(data, { onError });
     }
-  }
+  };
+
+  const isSubmitting = createSprint.isPending || updateSprint.isPending;
 
   return (
     <Form {...form}>
@@ -110,7 +151,9 @@ export function SprintForm({ projectId, onSuccess }: SprintFormProps) {
                     mode="single"
                     selected={field.value ? new Date(field.value) : undefined}
                     onSelect={(date) => field.onChange(date?.toISOString())}
-                    disabled={(date) => date < new Date()}
+                    disabled={(date) => 
+                      !isEditMode && date < new Date()
+                    }
                     initialFocus
                   />
                 </PopoverContent>
@@ -151,7 +194,7 @@ export function SprintForm({ projectId, onSuccess }: SprintFormProps) {
                     selected={field.value ? new Date(field.value) : undefined}
                     onSelect={(date) => field.onChange(date?.toISOString())}
                     disabled={(date) => 
-                      date < new Date() || 
+                      !isEditMode && date < new Date() || 
                       (form.getValues("startDate") && date < new Date(form.getValues("startDate")))
                     }
                     initialFocus
@@ -197,7 +240,19 @@ export function SprintForm({ projectId, onSuccess }: SprintFormProps) {
           )}
         />
 
-        <Button type="submit">Create Sprint</Button>
+        <div className="flex justify-end gap-4">
+          <DialogClose asChild>
+            <Button variant="outline" type="button">
+              Cancel
+            </Button>
+          </DialogClose>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting && (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            )}
+            {isEditMode ? 'Update' : 'Create'} Sprint
+          </Button>
+        </div>
       </form>
     </Form>
   );

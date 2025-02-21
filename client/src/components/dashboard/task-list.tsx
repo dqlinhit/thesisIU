@@ -1,7 +1,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { useQuery } from "@tanstack/react-query";
 import { type Task } from "@shared/schema";
-import { Loader2, Search, CheckCircle2, Circle, AlertCircle } from "lucide-react";
+import { Loader2, Search, CheckCircle2, Circle, AlertCircle, Edit } from "lucide-react";
 import { useDrag } from 'react-dnd';
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -12,8 +12,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/use-auth";
+import { TaskForm } from "./task-form";
 
 interface TaskListProps {
   projectId: number;
@@ -24,6 +34,8 @@ interface TaskListProps {
 export function TaskList({ projectId, sprintId, droppable = true }: TaskListProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
 
   const { data: tasks, isLoading } = useQuery<Task[]>({
     queryKey: [`/api/projects/${projectId}/tasks`],
@@ -86,9 +98,31 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
             task={task}
             projectId={projectId}
             isDraggable={droppable}
+            onEdit={() => {
+              setSelectedTask(task);
+              setIsEditDialogOpen(true);
+            }}
           />
         ))}
       </div>
+
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Task</DialogTitle>
+          </DialogHeader>
+          {selectedTask && (
+            <TaskForm
+              projectId={projectId}
+              initialData={selectedTask}
+              onSuccess={() => {
+                setIsEditDialogOpen(false);
+                setSelectedTask(null);
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -97,6 +131,7 @@ interface DraggableTaskCardProps {
   task: Task;
   projectId: number;
   isDraggable: boolean;
+  onEdit: () => void;
 }
 
 function getStatusIcon(status: Task['status']) {
@@ -110,7 +145,8 @@ function getStatusIcon(status: Task['status']) {
   }
 }
 
-function DraggableTaskCard({ task, projectId, isDraggable }: DraggableTaskCardProps) {
+function DraggableTaskCard({ task, projectId, isDraggable, onEdit }: DraggableTaskCardProps) {
+  const { user } = useAuth();
   const [{ isDragging }, drag] = useDrag(() => ({
     type: 'TASK',
     item: { id: task.id },
@@ -129,6 +165,8 @@ function DraggableTaskCard({ task, projectId, isDraggable }: DraggableTaskCardPr
     }
   };
 
+  const canEdit = user?.role === "manager" || task.assigneeId === user?.id;
+
   return (
     <div
       ref={drag}
@@ -142,7 +180,22 @@ function DraggableTaskCard({ task, projectId, isDraggable }: DraggableTaskCardPr
               {getStatusIcon(task.status)}
               <h4 className="font-medium text-sm">{task.title}</h4>
             </div>
-            <Badge variant="secondary">{task.storyPoints} pts</Badge>
+            <div className="flex items-center gap-2">
+              <Badge variant="secondary">{task.storyPoints} pts</Badge>
+              {canEdit && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEdit();
+                  }}
+                >
+                  <Edit className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
           </div>
           <p className="text-sm text-muted-foreground line-clamp-2">
             {task.description}

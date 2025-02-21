@@ -30,10 +30,13 @@ type FormValues = z.infer<typeof insertTaskSchema>;
 
 interface TaskFormProps {
   projectId: number;
+  initialData?: Task;
+  onSuccess?: () => void;
 }
 
-export function TaskForm({ projectId }: TaskFormProps) {
+export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
   const { toast } = useToast();
+  const isEditMode = !!initialData;
 
   // Get project developers to populate assignee dropdown
   const { data: developers, isLoading: loadingDevelopers } = useQuery<User[]>({
@@ -43,12 +46,12 @@ export function TaskForm({ projectId }: TaskFormProps) {
   const form = useForm<FormValues>({
     resolver: zodResolver(insertTaskSchema),
     defaultValues: {
-      title: "",
-      description: "",
-      status: "todo" as const,
+      title: initialData?.title ?? "",
+      description: initialData?.description ?? "",
+      status: initialData?.status ?? "todo",
       projectId,
-      assigneeId: undefined,
-      storyPoints: 0,
+      assigneeId: initialData?.assigneeId,
+      storyPoints: initialData?.storyPoints ?? 0,
     },
   });
 
@@ -62,31 +65,63 @@ export function TaskForm({ projectId }: TaskFormProps) {
       return res.json();
     },
     onSuccess: (task: Task) => {
-      // Invalidate both tasks and sprints queries
-      queryClient.invalidateQueries({
-        queryKey: [`/api/projects/${projectId}/tasks`],
-      });
-      queryClient.invalidateQueries({
-        queryKey: [`/api/projects/${projectId}/sprints`],
-      });
-
-      toast({
-        title: "Success",
-        description: "Task created successfully",
-      });
-
-      // Reset form and close dialog
-      form.reset();
-      document.querySelector<HTMLButtonElement>('[aria-label="Close"]')?.click();
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
+      invalidateQueries();
+      showSuccessToast("Task created successfully");
     },
   });
+
+  const updateTask = useMutation({
+    mutationFn: async (data: FormValues) => {
+      const res = await apiRequest(
+        "PATCH",
+        `/api/tasks/${initialData!.id}`,
+        data
+      );
+      return res.json();
+    },
+    onSuccess: (task: Task) => {
+      invalidateQueries();
+      showSuccessToast("Task updated successfully");
+    },
+  });
+
+  const invalidateQueries = () => {
+    // Invalidate both tasks and sprints queries
+    queryClient.invalidateQueries({
+      queryKey: [`/api/projects/${projectId}/tasks`],
+    });
+    queryClient.invalidateQueries({
+      queryKey: [`/api/projects/${projectId}/sprints`],
+    });
+  };
+
+  const showSuccessToast = (message: string) => {
+    toast({
+      title: "Success",
+      description: message,
+    });
+
+    // Reset form and close dialog
+    form.reset();
+    onSuccess?.();
+    document.querySelector<HTMLButtonElement>('[aria-label="Close"]')?.click();
+  };
+
+  const onError = (error: Error) => {
+    toast({
+      title: "Error",
+      description: error.message,
+      variant: "destructive",
+    });
+  };
+
+  const onSubmit = async (data: FormValues) => {
+    if (isEditMode) {
+      updateTask.mutate(data, { onError });
+    } else {
+      createTask.mutate(data, { onError });
+    }
+  };
 
   if (loadingDevelopers) {
     return <div>Loading project developers...</div>;
@@ -96,10 +131,12 @@ export function TaskForm({ projectId }: TaskFormProps) {
     return <div>No developers assigned to this project. Please add developers to the project first.</div>;
   }
 
+  const isSubmitting = createTask.isPending || updateTask.isPending;
+
   return (
     <Form {...form}>
       <form
-        onSubmit={form.handleSubmit((data) => createTask.mutate(data))}
+        onSubmit={form.handleSubmit(onSubmit)}
         className="space-y-4"
       >
         <FormField
@@ -209,11 +246,11 @@ export function TaskForm({ projectId }: TaskFormProps) {
               Cancel
             </Button>
           </DialogClose>
-          <Button type="submit" disabled={createTask.isPending}>
-            {createTask.isPending && (
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting && (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             )}
-            Create Task
+            {isEditMode ? 'Update' : 'Create'} Task
           </Button>
         </div>
       </form>

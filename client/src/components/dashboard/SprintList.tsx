@@ -10,7 +10,16 @@ import { TaskList } from "./task-list";
 import { useDrop } from 'react-dnd';
 import { queryClient } from "@/lib/queryClient";
 import { Input } from "@/components/ui/input";
-import { Search, Calendar, Target, Users, Zap } from "lucide-react";
+import { Search, Calendar, Target, Users, Zap, Edit } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/use-auth";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { SprintForm } from "./SprintForm";
 import {
   Select,
   SelectContent,
@@ -37,6 +46,9 @@ const getStatusColor = (status: string) => {
 export function SprintList({ projectId }: SprintListProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [selectedSprint, setSelectedSprint] = useState<Sprint | null>(null);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const { user } = useAuth();
 
   const { data: sprints, isLoading } = useQuery<Sprint[]>({
     queryKey: [`/api/projects/${projectId}/sprints`],
@@ -93,9 +105,35 @@ export function SprintList({ projectId }: SprintListProps) {
 
       <div className="space-y-6">
         {filteredSprints.map((sprint) => (
-          <SprintCard key={sprint.id} sprint={sprint} projectId={projectId} />
+          <SprintCard 
+            key={sprint.id} 
+            sprint={sprint} 
+            projectId={projectId}
+            onEdit={() => {
+              setSelectedSprint(sprint);
+              setIsEditDialogOpen(true);
+            }}
+          />
         ))}
       </div>
+
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Sprint</DialogTitle>
+          </DialogHeader>
+          {selectedSprint && (
+            <SprintForm
+              projectId={projectId}
+              initialData={selectedSprint}
+              onSuccess={() => {
+                setIsEditDialogOpen(false);
+                setSelectedSprint(null);
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -103,9 +141,11 @@ export function SprintList({ projectId }: SprintListProps) {
 interface SprintCardProps {
   sprint: Sprint;
   projectId: number;
+  onEdit: () => void;
 }
 
-function SprintCard({ sprint, projectId }: SprintCardProps) {
+function SprintCard({ sprint, projectId, onEdit }: SprintCardProps) {
+  const { user } = useAuth();
   const [{ isOver }, drop] = useDrop({
     accept: 'TASK',
     drop: async (item: { id: number }) => {
@@ -139,6 +179,16 @@ function SprintCard({ sprint, projectId }: SprintCardProps) {
               {sprint.status.charAt(0).toUpperCase() + sprint.status.slice(1)}
             </Badge>
           </div>
+          {user?.role === "manager" && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              onClick={onEdit}
+            >
+              <Edit className="h-4 w-4" />
+            </Button>
+          )}
         </div>
       </CardHeader>
       <CardContent>

@@ -32,9 +32,13 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
     );
   }
 
-  const filteredTasks = tasks?.filter(task =>
-    sprintId === null ? !task.sprintId : task.sprintId === sprintId
-  ) || [];
+  // Filter tasks based on sprintId, ensuring null check is correct
+  const filteredTasks = tasks?.filter(task => {
+    if (sprintId === null) {
+      return task.sprintId === null;
+    }
+    return task.sprintId === sprintId;
+  }) || [];
 
   if (!filteredTasks.length) {
     return (

@@ -3,9 +3,19 @@ import { createServer, type Server } from "http";
 import { setupAuth } from "./auth";
 import { storage } from "./storage";
 import { insertProjectSchema, insertTaskSchema, updateProjectSchema, insertSprintSchema } from "@shared/schema";
+import express from 'express';
 
 export async function registerRoutes(app: Express): Promise<Server> {
   setupAuth(app);
+
+  // Add this line to ensure JSON responses
+  app.use(express.json());
+
+  app.get("/api/projects/:projectId/tasks", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    const tasks = await storage.getTasks(Number(req.params.projectId));
+    res.json(tasks);  // Explicitly set Content-Type to application/json
+  });
 
   app.get("/api/projects", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
@@ -88,7 +98,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(updatedTask);
   });
 
-  // Add this new route after the existing task routes
   app.patch("/api/tasks/:taskId/assign-sprint", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
@@ -109,7 +118,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(updatedTask);
   });
 
-  // Sprint routes
   app.get("/api/projects/:projectId/sprints", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     const sprints = await storage.getSprints(Number(req.params.projectId));

@@ -127,7 +127,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getTasks(projectId: number): Promise<Task[]> {
-    return db.select().from(tasks).where(eq(tasks.projectId, projectId));
+    // Add ordering to ensure consistent task display
+    return db
+      .select()
+      .from(tasks)
+      .where(eq(tasks.projectId, projectId))
+      .orderBy(tasks.id); // Add ordering by id
   }
 
   async createTask(insertTask: InsertTask): Promise<Task> {

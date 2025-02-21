@@ -139,8 +139,8 @@ export default function ProjectDetail() {
                     </div>
 
                     <DndProvider backend={HTML5Backend}>
-                      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-                        <div className="lg:col-span-1">
+                      <div className="grid grid-cols-1 lg:grid-cols-7 gap-6">
+                        <div className="lg:col-span-2">
                           <Card>
                             <CardHeader>
                               <CardTitle>Backlog</CardTitle>
@@ -151,7 +151,7 @@ export default function ProjectDetail() {
                           </Card>
                         </div>
 
-                        <div className="lg:col-span-3">
+                        <div className="lg:col-span-5">
                           <SprintList projectId={projectId} />
                         </div>
                       </div>

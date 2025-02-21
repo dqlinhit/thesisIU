@@ -72,11 +72,19 @@ export function SprintList({ projectId }: SprintListProps) {
     );
   }
 
+  // First filter the sprints based on search and status
   const filteredSprints = sprints.filter(sprint =>
     (sprint.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       sprint.goal.toLowerCase().includes(searchQuery.toLowerCase())) &&
     (statusFilter === "all" ? true : sprint.status === statusFilter)
   );
+
+  // Then sort the filtered sprints by start date (newest first)
+  const sortedSprints = [...filteredSprints].sort((a, b) => {
+    const dateA = new Date(a.startDate).getTime();
+    const dateB = new Date(b.startDate).getTime();
+    return dateB - dateA;
+  });
 
   return (
     <div className="space-y-6">
@@ -104,7 +112,7 @@ export function SprintList({ projectId }: SprintListProps) {
       </div>
 
       <div className="grid gap-6">
-        {filteredSprints.map((sprint) => (
+        {sortedSprints.map((sprint) => (
           <SprintCard
             key={sprint.id}
             sprint={sprint}

@@ -165,6 +165,26 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers, s
     canDrag: () => isDraggable && (!sprint?.locked),
   }));
 
+  const updateTaskStatus = async (status: Task['status']) => {
+    // Don't allow status updates if sprint is locked
+    if (sprint?.locked) return;
+
+    try {
+      const response = await fetch(`/api/tasks/${task.id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+
+      if (!response.ok) throw new Error('Failed to update task status');
+
+      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/tasks`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/sprints`] });
+    } catch (error) {
+      console.error('Error updating task status:', error);
+    }
+  };
+
   const moveToBacklog = async () => {
     if (sprint?.locked) return;
 
@@ -239,6 +259,7 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers, s
                       e.stopPropagation();
                       onEdit();
                     }}
+                    disabled={sprint?.locked}
                   >
                     <Edit className="h-4 w-4" />
                   </Button>
@@ -249,6 +270,7 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers, s
                 <Select
                   value={task.status}
                   onValueChange={updateTaskStatus}
+                  disabled={sprint?.locked}
                 >
                   <SelectTrigger className={`h-7 px-2 w-[130px] ${getStatusColor(task.status)}`}>
                     <SelectValue>

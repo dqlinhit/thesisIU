@@ -58,7 +58,7 @@ export function SprintForm({ projectId, initialData, onSuccess }: SprintFormProp
     mutationFn: async (data: InsertSprint) => {
       const res = await apiRequest(
         "PATCH",
-        `/api/sprints/${initialData!.id}`,
+        `/api/projects/${projectId}/sprints/${initialData!.id}`,
         data
       );
       return res.json();

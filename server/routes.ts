@@ -68,6 +68,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const parsed = insertTaskSchema.safeParse({
       ...req.body,
       projectId: Number(req.params.projectId),
+      sprintId: null, // Explicitly set to null for new tasks
     });
     if (!parsed.success) return res.status(400).send(parsed.error.message);
 
@@ -88,18 +89,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(updatedTask);
   });
 
-  // Add this new route after the existing task routes
   app.patch("/api/tasks/:taskId/assign-sprint", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     const task = await storage.getTask(Number(req.params.taskId));
     if (!task) return res.status(404).send("Task not found");
 
-    // If sprintId is null, it means we're moving the task back to backlog
     const sprintId = req.body.sprintId === null ? null : Number(req.body.sprintId);
 
     if (sprintId !== null) {
-      // Verify sprint exists and belongs to the same project
       const sprint = await storage.getSprint(sprintId);
       if (!sprint) return res.status(404).send("Sprint not found");
       if (sprint.projectId !== task.projectId) return res.status(400).send("Sprint and task must belong to the same project");
@@ -109,7 +107,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(updatedTask);
   });
 
-  // Sprint routes
   app.get("/api/projects/:projectId/sprints", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     const sprints = await storage.getSprints(Number(req.params.projectId));

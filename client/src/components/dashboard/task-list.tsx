@@ -1,10 +1,11 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { useQuery } from "@tanstack/react-query";
-import { type Task } from "@shared/schema";
-import { Loader2, Search, CheckCircle2, Circle, AlertCircle, Edit, GripVertical, ArrowUpCircle } from "lucide-react";
+import { type Task, type User } from "@shared/schema";
+import { Loader2, Search, CheckCircle2, Circle, AlertCircle, Edit, GripVertical, ArrowUpCircle, User as UserIcon } from "lucide-react";
 import { useDrag } from 'react-dnd';
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Select,
   SelectContent,
@@ -26,6 +27,7 @@ import { TaskForm } from "./task-form";
 import { format } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Separator } from "@/components/ui/separator";
 
 interface TaskListProps {
   projectId: number;
@@ -39,9 +41,15 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
 
-  const { data: tasks, isLoading } = useQuery<Task[]>({
+  const { data: tasks, isLoading: tasksLoading } = useQuery<Task[]>({
     queryKey: [`/api/projects/${projectId}/tasks`],
   });
+
+  const { data: developers, isLoading: developersLoading } = useQuery<User[]>({
+    queryKey: [`/api/projects/${projectId}/developers`],
+  });
+
+  const isLoading = tasksLoading || developersLoading;
 
   if (isLoading) {
     return (
@@ -104,6 +112,7 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
               setSelectedTask(task);
               setIsEditDialogOpen(true);
             }}
+            developers={developers || []}
           />
         ))}
       </div>
@@ -134,6 +143,7 @@ interface DraggableTaskCardProps {
   projectId: number;
   isDraggable: boolean;
   onEdit: () => void;
+  developers: User[];
 }
 
 function getStatusIcon(status: Task['status']) {
@@ -158,7 +168,7 @@ function getStatusColor(status: Task['status']) {
   }
 }
 
-function DraggableTaskCard({ task, projectId, isDraggable, onEdit }: DraggableTaskCardProps) {
+function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers }: DraggableTaskCardProps) {
   const { user } = useAuth();
   const [{ isDragging }, drag] = useDrag(() => ({
     type: 'TASK',
@@ -179,6 +189,7 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit }: DraggableTa
   };
 
   const canEdit = user?.role === "manager" || task.assigneeId === user?.id;
+  const assignee = developers.find(dev => dev.id === task.assigneeId);
 
   return (
     <div
@@ -188,82 +199,100 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit }: DraggableTa
     >
       <Card className="hover:border-primary transition-colors">
         <CardContent className="p-4">
-          <div className="space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-start gap-2 flex-1">
-                {isDraggable && (
-                  <GripVertical className="h-5 w-5 text-muted-foreground/40 invisible group-hover:visible mt-1" />
-                )}
-                <div className="space-y-1 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <h4 className="font-medium text-sm flex-1">{task.title}</h4>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <Badge variant="secondary" className="font-medium">
-                        <ArrowUpCircle className="h-3 w-3 mr-1" />
-                        {task.storyPoints} pts
-                      </Badge>
-                      {canEdit && (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onEdit();
-                              }}
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>Edit task</TooltipContent>
-                        </Tooltip>
-                      )}
-                    </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground line-clamp-2">
-                    {task.description}
-                  </p>
+          <div className="space-y-4">
+            {/* Header Section */}
+            <div className="flex items-start gap-3">
+              {isDraggable && (
+                <GripVertical className="h-5 w-5 text-muted-foreground/40 invisible group-hover:visible mt-1 flex-shrink-0" />
+              )}
+
+              <div className="flex-1 space-y-1.5">
+                <div className="flex items-start justify-between gap-2">
+                  <h4 className="font-medium text-sm flex-1">{task.title}</h4>
+                  {canEdit && (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 flex-shrink-0"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEdit();
+                          }}
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Edit task</TooltipContent>
+                    </Tooltip>
+                  )}
+                </div>
+
+                {/* Key Metadata Row */}
+                <div className="flex flex-wrap gap-2 items-center">
+                  <Badge variant="secondary" className="font-medium">
+                    <ArrowUpCircle className="h-3 w-3 mr-1" />
+                    {task.storyPoints} pts
+                  </Badge>
+
+                  {task.dueDate && (
+                    <Badge variant="outline" className="font-normal">
+                      <CalendarIcon className="h-3 w-3 mr-1" />
+                      {format(new Date(task.dueDate), "MMM d, yyyy")}
+                    </Badge>
+                  )}
+
+                  <Select
+                    value={task.status}
+                    onValueChange={updateTaskStatus}
+                  >
+                    <SelectTrigger className={`h-7 px-2 ${getStatusColor(task.status)}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="todo">
+                        <div className="flex items-center gap-2">
+                          <Circle className="h-4 w-4" />
+                          To Do
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="in_progress">
+                        <div className="flex items-center gap-2">
+                          <AlertCircle className="h-4 w-4" />
+                          In Progress
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="completed">
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4" />
+                          Completed
+                        </div>
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2 items-center text-sm">
-              {task.dueDate && (
-                <div className="flex items-center gap-1 text-muted-foreground">
-                  <CalendarIcon className="h-4 w-4" />
-                  Due: {format(new Date(task.dueDate), "MMM d, yyyy")}
-                </div>
-              )}
-              <Select
-                value={task.status}
-                onValueChange={updateTaskStatus}
-              >
-                <SelectTrigger className={`h-7 px-2 ${getStatusColor(task.status)}`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="todo">
-                    <div className="flex items-center gap-2">
-                      <Circle className="h-4 w-4" />
-                      To Do
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="in_progress">
-                    <div className="flex items-center gap-2">
-                      <AlertCircle className="h-4 w-4" />
-                      In Progress
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="completed">
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4" />
-                      Completed
-                    </div>
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+            <Separator />
+
+            {/* Description and Assignee Section */}
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                {task.description}
+              </p>
+
+              <div className="flex items-center gap-2">
+                <Avatar className="h-6 w-6">
+                  <AvatarFallback className="text-xs">
+                    {assignee ? assignee.username.charAt(0).toUpperCase() : <UserIcon className="h-4 w-4" />}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="text-sm text-muted-foreground">
+                  {assignee ? assignee.username : 'Unassigned'}
+                </span>
+              </div>
             </div>
           </div>
         </CardContent>

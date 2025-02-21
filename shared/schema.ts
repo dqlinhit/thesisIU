@@ -114,10 +114,7 @@ export const insertUserSchema = createInsertSchema(users).extend({
 });
 
 export const insertProjectSchema = createInsertSchema(projects);
-export const insertTaskSchema = createInsertSchema(tasks).extend({
-  status: z.enum(["todo", "in_progress", "completed"]),
-  sprintId: z.number().nullable().optional().default(null),
-});
+export const insertTaskSchema = createInsertSchema(tasks);
 
 export const updateProjectSchema = insertProjectSchema.extend({
   developerIds: z.array(z.number()),

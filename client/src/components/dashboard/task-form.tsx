@@ -35,9 +35,9 @@ interface TaskFormProps {
 export function TaskForm({ projectId }: TaskFormProps) {
   const { toast } = useToast();
 
-  // Update the endpoint to use /api/developers
+  // Get all users to populate assignee dropdown
   const { data: users, isLoading: loadingUsers } = useQuery<User[]>({
-    queryKey: ["/api/developers"],
+    queryKey: ["/api/users"],
   });
 
   const form = useForm<FormValues>({
@@ -47,7 +47,7 @@ export function TaskForm({ projectId }: TaskFormProps) {
       description: "",
       status: "todo" as const,
       projectId,
-      assigneeId: undefined,
+      assigneeId: undefined, // Remove default value of 0
       storyPoints: 0,
     },
   });
@@ -156,13 +156,11 @@ export function TaskForm({ projectId }: TaskFormProps) {
             <FormItem>
               <FormLabel>Story Points</FormLabel>
               <FormControl>
-                <Input
-                  type="number"
+                <Input 
+                  type="number" 
                   min={0}
                   {...field}
-                  onChange={(e) =>
-                    field.onChange(parseInt(e.target.value) || 0)
-                  }
+                  onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
                 />
               </FormControl>
               <FormMessage />

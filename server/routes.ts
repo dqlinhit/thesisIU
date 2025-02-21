@@ -170,6 +170,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(updatedSprint);
   });
 
+  app.post("/api/sprints/:sprintId/reorder", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    if (req.user.role !== "manager") return res.sendStatus(403);
+
+    const sprintId = Number(req.params.sprintId);
+    const taskIds = req.body.taskIds;
+
+    if (!Array.isArray(taskIds)) {
+      return res.status(400).send("taskIds must be an array");
+    }
+
+    try {
+      const updatedTasks = await storage.reorderTasks(sprintId, taskIds);
+      res.json(updatedTasks);
+    } catch (error) {
+      console.error("Error reordering tasks:", error);
+      res.status(500).send("Failed to reorder tasks");
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

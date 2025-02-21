@@ -25,6 +25,11 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2 } from "lucide-react";
 import { DialogClose } from "@radix-ui/react-dialog";
 import { z } from "zod";
+import { format } from "date-fns";
+import { Calendar as CalendarIcon } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { cn } from "@/lib/utils";
 
 type FormValues = z.infer<typeof insertTaskSchema>;
 
@@ -52,6 +57,7 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
       projectId,
       assigneeId: initialData?.assigneeId,
       storyPoints: initialData?.storyPoints ?? 0,
+      dueDate: initialData?.dueDate ?? null,
     },
   });
 
@@ -135,10 +141,7 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
 
   return (
     <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className="space-y-4"
-      >
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <FormField
           control={form.control}
           name="title"
@@ -202,8 +205,8 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
             <FormItem>
               <FormLabel>Story Points</FormLabel>
               <FormControl>
-                <Input 
-                  type="number" 
+                <Input
+                  type="number"
                   min={0}
                   {...field}
                   onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
@@ -239,6 +242,44 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
             </FormItem>
           )}
         />
+        <FormField
+          control={form.control}
+          name="dueDate"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Due Date</FormLabel>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <FormControl>
+                    <Button
+                      variant="outline"
+                      className={cn(
+                        "w-full pl-3 text-left font-normal",
+                        !field.value && "text-muted-foreground"
+                      )}
+                    >
+                      {field.value ? (
+                        format(new Date(field.value), "PPP")
+                      ) : (
+                        <span>Set due date</span>
+                      )}
+                      <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                    </Button>
+                  </FormControl>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={field.value ? new Date(field.value) : undefined}
+                    onSelect={(date) => field.onChange(date?.toISOString() ?? null)}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
         <div className="flex justify-end gap-4">
           <DialogClose asChild>
@@ -250,7 +291,7 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
             {isSubmitting && (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             )}
-            {isEditMode ? 'Update' : 'Create'} Task
+            {isEditMode ? "Update" : "Create"} Task
           </Button>
         </div>
       </form>

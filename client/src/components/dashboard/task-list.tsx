@@ -24,6 +24,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { TaskForm } from "./task-form";
+import { format } from "date-fns";
+import { Calendar as CalendarIcon } from "lucide-react";
 
 interface TaskListProps {
   projectId: number;
@@ -51,7 +53,7 @@ export function TaskList({ projectId, sprintId, droppable = true }: TaskListProp
 
   const filteredTasks = tasks
     ?.filter(task => sprintId === null ? !task.sprintId : task.sprintId === sprintId)
-    .filter(task => 
+    .filter(task =>
       task.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       task.description.toLowerCase().includes(searchQuery.toLowerCase())
     )
@@ -200,6 +202,12 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit }: DraggableTa
           <p className="text-sm text-muted-foreground line-clamp-2">
             {task.description}
           </p>
+          {task.dueDate && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <CalendarIcon className="h-4 w-4" />
+              Due: {format(new Date(task.dueDate), "MMM d, yyyy")}
+            </div>
+          )}
           <Select
             value={task.status}
             onValueChange={updateTaskStatus}

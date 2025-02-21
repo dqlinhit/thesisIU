@@ -33,6 +33,7 @@ export const tasks = pgTable("tasks", {
   storyPoints: integer("story_points").notNull(),
   sprintId: integer("sprint_id")
     .references(() => sprints.id),
+  dueDate: timestamp("due_date"),  // New column
 });
 
 // Existing tables remain unchanged
@@ -114,7 +115,9 @@ export const insertUserSchema = createInsertSchema(users).extend({
 });
 
 export const insertProjectSchema = createInsertSchema(projects);
-export const insertTaskSchema = createInsertSchema(tasks);
+export const insertTaskSchema = createInsertSchema(tasks).extend({
+  dueDate: z.string().nullable().transform(str => str ? new Date(str) : null),
+});
 
 export const updateProjectSchema = insertProjectSchema.extend({
   developerIds: z.array(z.number()),

@@ -20,7 +20,7 @@ import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { TaskList } from "@/components/dashboard/task-list";
 import { TaskForm } from "@/components/dashboard/task-form";
-
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 export default function ProjectDetail() {
   const { user, logoutMutation } = useAuth();
@@ -98,64 +98,66 @@ export default function ProjectDetail() {
               </TabsContent>
 
               <TabsContent value="backlog" className="mt-6">
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-semibold">Sprint Management</h3>
-                    <div className="flex gap-2">
-                      {user?.role === "manager" && (
-                        <>
-                          <Dialog>
-                            <DialogTrigger asChild>
-                              <Button size="sm">
-                                <Plus className="h-4 w-4 mr-2" />
-                                New Task
-                              </Button>
-                            </DialogTrigger>
-                            <DialogContent>
-                              <DialogHeader>
-                                <DialogTitle>Create New Task</DialogTitle>
-                              </DialogHeader>
-                              <TaskForm projectId={projectId} />
-                            </DialogContent>
-                          </Dialog>
-                          <Dialog>
-                            <DialogTrigger asChild>
-                              <Button size="sm">
-                                <Plus className="h-4 w-4 mr-2" />
-                                New Sprint
-                              </Button>
-                            </DialogTrigger>
-                            <DialogContent>
-                              <DialogHeader>
-                                <DialogTitle>Create New Sprint</DialogTitle>
-                              </DialogHeader>
-                              <SprintForm projectId={projectId} />
-                            </DialogContent>
-                          </Dialog>
-                        </>
-                      )}
+                <TooltipProvider>
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-lg font-semibold">Sprint Management</h3>
+                      <div className="flex gap-2">
+                        {user?.role === "manager" && (
+                          <>
+                            <Dialog>
+                              <DialogTrigger asChild>
+                                <Button size="sm">
+                                  <Plus className="h-4 w-4 mr-2" />
+                                  New Task
+                                </Button>
+                              </DialogTrigger>
+                              <DialogContent>
+                                <DialogHeader>
+                                  <DialogTitle>Create New Task</DialogTitle>
+                                </DialogHeader>
+                                <TaskForm projectId={projectId} />
+                              </DialogContent>
+                            </Dialog>
+                            <Dialog>
+                              <DialogTrigger asChild>
+                                <Button size="sm">
+                                  <Plus className="h-4 w-4 mr-2" />
+                                  New Sprint
+                                </Button>
+                              </DialogTrigger>
+                              <DialogContent>
+                                <DialogHeader>
+                                  <DialogTitle>Create New Sprint</DialogTitle>
+                                </DialogHeader>
+                                <SprintForm projectId={projectId} />
+                              </DialogContent>
+                            </Dialog>
+                          </>
+                        )}
+                      </div>
                     </div>
+
+                    <DndProvider backend={HTML5Backend}>
+                      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                        <div className="lg:col-span-1">
+                          <Card>
+                            <CardHeader>
+                              <CardTitle>Backlog</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                              <TaskList projectId={projectId} sprintId={null} droppable />
+                            </CardContent>
+                          </Card>
+                        </div>
+
+                        <div className="lg:col-span-3">
+                          <SprintList projectId={projectId} />
+                        </div>
+                      </div>
+                    </DndProvider>
                   </div>
-
-                  <DndProvider backend={HTML5Backend}>
-                    <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-                      <div className="lg:col-span-1">
-                        <Card>
-                          <CardHeader>
-                            <CardTitle>Backlog</CardTitle>
-                          </CardHeader>
-                          <CardContent>
-                            <TaskList projectId={projectId} sprintId={null} droppable />
-                          </CardContent>
-                        </Card>
-                      </div>
-
-                      <div className="lg:col-span-3">
-                        <SprintList projectId={projectId} />
-                      </div>
-                    </div>
-                  </DndProvider>
-                </div>
+                </TooltipProvider>
               </TabsContent>
 
               <TabsContent value="team" className="mt-6">

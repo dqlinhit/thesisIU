@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { type Sprint } from "@shared/schema";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -72,10 +72,14 @@ export function SprintList({ projectId }: SprintListProps) {
     );
   }
 
-  const filteredSprints = sprints.filter(sprint =>
-    (sprint.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      sprint.goal.toLowerCase().includes(searchQuery.toLowerCase())) &&
-    (statusFilter === "all" ? true : sprint.status === statusFilter)
+  const filteredSprints = useMemo(() => 
+    (sprints || [])
+      .filter(sprint =>
+        (sprint.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          sprint.goal.toLowerCase().includes(searchQuery.toLowerCase())) &&
+        (statusFilter === "all" ? true : sprint.status === statusFilter)
+      ),
+    [sprints, searchQuery, statusFilter]
   );
 
   return (

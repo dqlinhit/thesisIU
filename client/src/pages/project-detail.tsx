@@ -105,12 +105,14 @@ export default function ProjectDetail() {
                           <CardTitle>My Tasks</CardTitle>
                         </CardHeader>
                         <CardContent>
-                          <TaskList 
-                            projectId={projectId} 
-                            sprintId={null} 
-                            droppable={false}
-                            personalView={true}
-                          />
+                          <DndProvider backend={HTML5Backend}>
+                            <TaskList 
+                              projectId={projectId} 
+                              sprintId={null} 
+                              droppable={false}
+                              personalView={true}
+                            />
+                          </DndProvider>
                         </CardContent>
                       </Card>
                     </div>

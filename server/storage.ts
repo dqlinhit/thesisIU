@@ -1,6 +1,6 @@
 import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, type UpdateProject, type Sprint, type InsertSprint, users, projects, tasks, projectDevelopers, sprints } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc, asc, sql } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import { pool } from "./db";
@@ -169,22 +169,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getSprints(projectId: number): Promise<Sprint[]> {
-    return db
-      .select()
-      .from(sprints)
-      .where(eq(sprints.projectId, projectId))
-      .orderBy(
-        // Order by status: active -> planned -> completed
-        desc(
-          sql<string>`CASE 
-            WHEN ${sprints.status} = 'active' THEN 1
-            WHEN ${sprints.status} = 'planned' THEN 2
-            ELSE 3
-          END`
-        ),
-        // Then by start date
-        asc(sprints.startDate)
-      );
+    return db.select().from(sprints).where(eq(sprints.projectId, projectId));
   }
 
   async createSprint(insertSprint: InsertSprint): Promise<Sprint> {

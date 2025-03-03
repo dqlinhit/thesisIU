@@ -39,13 +39,15 @@ interface TaskListProps {
   sprintId: number | null;
   droppable?: boolean;
   sprint?: Sprint;
+  personalView?: boolean;
 }
 
-export function TaskList({ projectId, sprintId, droppable = true, sprint }: TaskListProps) {
+export function TaskList({ projectId, sprintId, droppable = true, sprint, personalView = false }: TaskListProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const { user } = useAuth();
 
   const { data: tasks, isLoading: tasksLoading } = useQuery<Task[]>({
     queryKey: [`/api/projects/${projectId}/tasks`],
@@ -66,18 +68,31 @@ export function TaskList({ projectId, sprintId, droppable = true, sprint }: Task
   }
 
   const filteredTasks = tasks
-    ?.filter(task => sprintId === null ? !task.sprintId : task.sprintId === sprintId)
-    .filter(task =>
-      task.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      task.description.toLowerCase().includes(searchQuery.toLowerCase())
-    )
-    .filter(task => statusFilter === "all" ? true : task.status === statusFilter)
+    ?.filter(task => {
+      // Apply sprint filter
+      if (!task) return false;
+      if (sprintId === null ? task.sprintId !== null : task.sprintId !== sprintId) return false;
+
+      // Apply personal view filter
+      if (personalView && task.assigneeId !== user?.id) return false;
+
+      // Apply search filter
+      if (!task.title.toLowerCase().includes(searchQuery.toLowerCase()) &&
+          !task.description.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+
+      // Apply status filter
+      if (statusFilter !== "all" && task.status !== statusFilter) return false;
+
+      return true;
+    })
     || [];
 
   if (!tasks?.length) {
     return (
       <div className="text-sm text-muted-foreground text-center py-4">
-        {sprintId === null ? "No tasks in backlog" : "No tasks in this sprint"}
+        {personalView 
+          ? "No tasks assigned to you" 
+          : (sprintId === null ? "No tasks in backlog" : "No tasks in this sprint")}
       </div>
     );
   }

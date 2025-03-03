@@ -22,6 +22,7 @@ import { TaskList } from "@/components/dashboard/task-list";
 import { TaskForm } from "@/components/dashboard/task-form";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ProjectMetrics } from "@/components/dashboard/project-metrics";
+import { Separator } from "@/components/ui/separator";
 
 export default function ProjectDetail() {
   const { user, logoutMutation } = useAuth();
@@ -94,23 +95,35 @@ export default function ProjectDetail() {
               </TabsList>
 
               <TabsContent value="dashboard" className="mt-6">
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-semibold">Project Dashboard</h3>
+                <div className="space-y-8">
+                  {/* Personal View Section */}
+                  <div>
+                    <h3 className="text-lg font-semibold mb-4">Personal View</h3>
+                    <div className="grid gap-6">
+                      <Card>
+                        <CardHeader>
+                          <CardTitle>My Tasks</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <TaskList 
+                            projectId={projectId} 
+                            sprintId={null} 
+                            droppable={false}
+                            personalView={true}
+                          />
+                        </CardContent>
+                      </Card>
+                    </div>
                   </div>
 
-                  <div className="grid gap-6">
-                    <ProjectMetrics projectId={projectId} />
+                  <Separator />
 
-                    {/* Project Description */}
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>Project Overview</CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <p className="text-muted-foreground">{project.description}</p>
-                      </CardContent>
-                    </Card>
+                  {/* Team View Section */}
+                  <div>
+                    <h3 className="text-lg font-semibold mb-4">Team View</h3>
+                    <div className="grid gap-6">
+                      <ProjectMetrics projectId={projectId} />
+                    </div>
                   </div>
                 </div>
               </TabsContent>

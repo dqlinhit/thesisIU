@@ -21,6 +21,7 @@ import { HTML5Backend } from 'react-dnd-html5-backend';
 import { TaskList } from "@/components/dashboard/task-list";
 import { TaskForm } from "@/components/dashboard/task-form";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ProjectMetrics } from "@/components/dashboard/project-metrics";
 
 export default function ProjectDetail() {
   const { user, logoutMutation } = useAuth();
@@ -93,8 +94,25 @@ export default function ProjectDetail() {
               </TabsList>
 
               <TabsContent value="dashboard" className="mt-6">
-                <h3 className="text-lg font-semibold mb-4">Project Dashboard</h3>
-                <p className="text-muted-foreground">{project.description}</p>
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-semibold">Project Dashboard</h3>
+                  </div>
+
+                  <div className="grid gap-6">
+                    <ProjectMetrics projectId={projectId} />
+
+                    {/* Project Description */}
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>Project Overview</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-muted-foreground">{project.description}</p>
+                      </CardContent>
+                    </Card>
+                  </div>
+                </div>
               </TabsContent>
 
               <TabsContent value="backlog" className="mt-6">

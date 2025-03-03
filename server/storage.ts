@@ -1,6 +1,6 @@
 import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, type UpdateProject, type Sprint, type InsertSprint, users, projects, tasks, projectDevelopers, sprints } from "@shared/schema";
 import { db } from "./db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, or } from "drizzle-orm";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import { pool } from "./db";
@@ -71,7 +71,29 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getProjects(userId: number): Promise<Project[]> {
-    return db.select().from(projects).where(eq(projects.ownerId, userId));
+    // Get both owned projects and projects where user is a developer
+    const projectList = await db
+      .select({
+        id: projects.id,
+        name: projects.name,
+        description: projects.description,
+        ownerId: projects.ownerId,
+      })
+      .from(projects)
+      .leftJoin(projectDevelopers, eq(projects.id, projectDevelopers.projectId))
+      .where(
+        or(
+          eq(projects.ownerId, userId),
+          eq(projectDevelopers.developerId, userId)
+        )
+      );
+
+    // Remove duplicates that might occur due to the join
+    const uniqueProjects = Array.from(
+      new Map(projectList.map(item => [item.id, item])).values()
+    );
+
+    return uniqueProjects;
   }
 
   async createProject(insertProject: InsertProject): Promise<Project> {

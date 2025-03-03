@@ -16,14 +16,13 @@ import {
   Bar,
   XAxis,
   YAxis,
-  Tooltip,
-  Legend,
   ResponsiveContainer,
   LineChart,
   Line,
 } from "recharts";
 import { Loader2, Clock, CheckCircle2, TrendingUp } from "lucide-react";
 import { format } from "date-fns";
+import { type Task, type Sprint } from "@shared/schema";
 
 interface ProjectMetricsProps {
   projectId: number;
@@ -31,12 +30,12 @@ interface ProjectMetricsProps {
 
 export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
   // Fetch project tasks
-  const { data: tasks, isLoading: tasksLoading } = useQuery({
+  const { data: tasks, isLoading: tasksLoading } = useQuery<Task[]>({
     queryKey: [`/api/projects/${projectId}/tasks`],
   });
 
   // Fetch sprints for velocity data
-  const { data: sprints, isLoading: sprintsLoading } = useQuery({
+  const { data: sprints, isLoading: sprintsLoading } = useQuery<Sprint[]>({
     queryKey: [`/api/projects/${projectId}/sprints`],
   });
 
@@ -75,8 +74,29 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
     }))
     .slice(-5) || [];
 
-  // Colors for the pie chart
-  const COLORS = ['#94a3b8', '#eab308', '#22c55e'];
+  // Chart configuration
+  const chartConfig = {
+    todo: {
+      label: "To Do",
+      theme: { light: "#94a3b8", dark: "#94a3b8" },
+    },
+    in_progress: {
+      label: "In Progress",
+      theme: { light: "#eab308", dark: "#eab308" },
+    },
+    completed: {
+      label: "Completed",
+      theme: { light: "#22c55e", dark: "#22c55e" },
+    },
+    velocity: {
+      label: "Actual Velocity",
+      theme: { light: "#22c55e", dark: "#22c55e" },
+    },
+    planned: {
+      label: "Planned Capacity",
+      theme: { light: "#94a3b8", dark: "#94a3b8" },
+    },
+  };
 
   return (
     <div className="grid gap-6 md:grid-cols-2">
@@ -122,30 +142,32 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
         </CardHeader>
         <CardContent>
           <div className="h-[200px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={taskStatusData}
-                  cx="50%"
-                  cy="50%"
-                  outerRadius={80}
-                  fill="#8884d8"
-                  dataKey="value"
-                  label={({ name, percent }) => 
-                    `${name}: ${(percent * 100).toFixed(0)}%`
-                  }
-                >
-                  {taskStatusData.map((entry, index) => (
-                    <Cell 
-                      key={`cell-${index}`} 
-                      fill={COLORS[index % COLORS.length]} 
-                    />
-                  ))}
-                </Pie>
-                <Tooltip content={<ChartTooltipContent />} />
-                <Legend content={<ChartLegendContent />} />
-              </PieChart>
-            </ResponsiveContainer>
+            <ChartContainer config={chartConfig}>
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={taskStatusData}
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={80}
+                    dataKey="value"
+                    nameKey="name"
+                    label={({ name, percent }) => 
+                      `${name}: ${(percent * 100).toFixed(0)}%`
+                    }
+                  >
+                    {taskStatusData.map((entry, index) => (
+                      <Cell 
+                        key={`cell-${index}`}
+                        fill={`var(--color-${entry.name.toLowerCase().replace(' ', '_')})`}
+                      />
+                    ))}
+                  </Pie>
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <ChartLegend content={<ChartLegendContent />} />
+                </PieChart>
+              </ResponsiveContainer>
+            </ChartContainer>
           </div>
         </CardContent>
       </Card>
@@ -160,24 +182,26 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
         </CardHeader>
         <CardContent>
           <div className="h-[300px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={velocityData}>
-                <XAxis dataKey="name" />
-                <YAxis />
-                <Tooltip content={<ChartTooltipContent />} />
-                <Legend content={<ChartLegendContent />} />
-                <Bar 
-                  dataKey="planned" 
-                  fill="#94a3b8" 
-                  name="Planned Capacity" 
-                />
-                <Bar 
-                  dataKey="velocity" 
-                  fill="#22c55e" 
-                  name="Actual Velocity" 
-                />
-              </BarChart>
-            </ResponsiveContainer>
+            <ChartContainer config={chartConfig}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={velocityData}>
+                  <XAxis dataKey="name" />
+                  <YAxis />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <ChartLegend content={<ChartLegendContent />} />
+                  <Bar
+                    dataKey="planned"
+                    name="planned"
+                    fill={`var(--color-planned)`}
+                  />
+                  <Bar
+                    dataKey="velocity"
+                    name="velocity"
+                    fill={`var(--color-velocity)`}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartContainer>
           </div>
         </CardContent>
       </Card>

@@ -71,21 +71,8 @@ export function TaskList({ projectId, sprintId, droppable = true, sprint }: Task
       task.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       task.description.toLowerCase().includes(searchQuery.toLowerCase())
     )
-    .filter(task => statusFilter === "all" ? true : task.status === statusFilter) || [];
-
-  // Sort tasks: tasks with due dates first (sorted by due date), then tasks without due dates
-  const sortedTasks = [...filteredTasks].sort((a, b) => {
-    // If both tasks have due dates, sort by due date
-    if (a.dueDate && b.dueDate) {
-      return new Date(b.dueDate).getTime() - new Date(a.dueDate).getTime();
-    }
-    // Tasks with due dates come before tasks without due dates
-    if (a.dueDate) return -1;
-    if (b.dueDate) return 1;
-    // For tasks without due dates, sort by status priority
-    const statusPriority = { completed: 2, in_progress: 1, todo: 0 };
-    return statusPriority[b.status] - statusPriority[a.status];
-  });
+    .filter(task => statusFilter === "all" ? true : task.status === statusFilter)
+    || [];
 
   if (!tasks?.length) {
     return (
@@ -121,7 +108,7 @@ export function TaskList({ projectId, sprintId, droppable = true, sprint }: Task
       </div>
 
       <div className="space-y-3">
-        {sortedTasks.map((task) => (
+        {filteredTasks.map((task) => (
           <DraggableTaskCard
             key={task.id}
             task={task}

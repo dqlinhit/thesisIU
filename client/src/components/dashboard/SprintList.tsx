@@ -27,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { compareDesc } from "date-fns";
 
 interface SprintListProps {
   projectId: number;
@@ -72,11 +73,33 @@ export function SprintList({ projectId }: SprintListProps) {
     );
   }
 
-  const filteredSprints = sprints.filter(sprint =>
-    (sprint.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      sprint.goal.toLowerCase().includes(searchQuery.toLowerCase())) &&
-    (statusFilter === "all" ? true : sprint.status === statusFilter)
-  );
+  const sortSprints = (a: Sprint, b: Sprint) => {
+    // First, sort by status priority
+    const statusPriority = {
+      active: 0,
+      planned: 1,
+      completed: 2
+    };
+
+    const statusDiff = statusPriority[a.status as keyof typeof statusPriority] - 
+                      statusPriority[b.status as keyof typeof statusPriority];
+    if (statusDiff !== 0) return statusDiff;
+
+    // Then by start date (newer first)
+    const dateDiff = compareDesc(new Date(a.startDate), new Date(b.startDate));
+    if (dateDiff !== 0) return dateDiff;
+
+    // Finally by name
+    return a.name.localeCompare(b.name);
+  };
+
+  const filteredSprints = sprints
+    .sort(sortSprints)
+    .filter(sprint =>
+      (sprint.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        sprint.goal.toLowerCase().includes(searchQuery.toLowerCase())) &&
+      (statusFilter === "all" ? true : sprint.status === statusFilter)
+    );
 
   return (
     <div className="space-y-6">

@@ -17,8 +17,6 @@ import {
   XAxis,
   YAxis,
   ResponsiveContainer,
-  LineChart,
-  Line,
 } from "recharts";
 import { Loader2, Clock, CheckCircle2, TrendingUp } from "lucide-react";
 import { format } from "date-fns";
@@ -59,9 +57,9 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
 
   // Calculate task status distribution for pie chart
   const taskStatusData = [
-    { name: 'To Do', value: tasks?.filter(t => t.status === 'todo').length || 0 },
-    { name: 'In Progress', value: tasks?.filter(t => t.status === 'in_progress').length || 0 },
-    { name: 'Completed', value: tasks?.filter(t => t.status === 'completed').length || 0 },
+    { name: 'todo', value: tasks?.filter(t => t.status === 'todo').length || 0, label: 'To Do' },
+    { name: 'in_progress', value: tasks?.filter(t => t.status === 'in_progress').length || 0, label: 'In Progress' },
+    { name: 'completed', value: tasks?.filter(t => t.status === 'completed').length || 0, label: 'Completed' },
   ];
 
   // Calculate sprint velocity data
@@ -141,30 +139,38 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="h-[200px]">
+          <div className="h-[250px] flex items-center justify-center">
             <ChartContainer config={chartConfig}>
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
+                <PieChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
                   <Pie
                     data={taskStatusData}
                     cx="50%"
                     cy="50%"
+                    innerRadius={60}
                     outerRadius={80}
+                    paddingAngle={5}
                     dataKey="value"
                     nameKey="name"
-                    label={({ name, percent }) => 
-                      `${name}: ${(percent * 100).toFixed(0)}%`
+                    label={({ name, value, percent }) => 
+                      `${chartConfig[name as keyof typeof chartConfig].label}: ${value} (${(percent * 100).toFixed(0)}%)`
                     }
+                    labelLine={false}
                   >
-                    {taskStatusData.map((entry, index) => (
-                      <Cell 
-                        key={`cell-${index}`}
-                        fill={`var(--color-${entry.name.toLowerCase().replace(' ', '_')})`}
+                    {taskStatusData.map((entry) => (
+                      <Cell
+                        key={entry.name}
+                        fill={`var(--color-${entry.name})`}
                       />
                     ))}
                   </Pie>
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <ChartLegend content={<ChartLegendContent />} />
+                  <ChartTooltip 
+                    content={
+                      <ChartTooltipContent 
+                        formatter={(value, name) => [value, chartConfig[name as keyof typeof chartConfig].label]}
+                      />
+                    } 
+                  />
                 </PieChart>
               </ResponsiveContainer>
             </ChartContainer>
@@ -184,20 +190,36 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
           <div className="h-[300px]">
             <ChartContainer config={chartConfig}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={velocityData}>
-                  <XAxis dataKey="name" />
-                  <YAxis />
+                <BarChart 
+                  data={velocityData}
+                  margin={{ top: 20, right: 30, bottom: 20, left: 30 }}
+                >
+                  <XAxis 
+                    dataKey="name"
+                    tick={{ fill: 'var(--foreground)' }}
+                  />
+                  <YAxis
+                    tick={{ fill: 'var(--foreground)' }}
+                    label={{ 
+                      value: 'Story Points',
+                      angle: -90,
+                      position: 'insideLeft',
+                      fill: 'var(--foreground)'
+                    }}
+                  />
                   <ChartTooltip content={<ChartTooltipContent />} />
                   <ChartLegend content={<ChartLegendContent />} />
                   <Bar
                     dataKey="planned"
                     name="planned"
-                    fill={`var(--color-planned)`}
+                    fill="var(--color-planned)"
+                    radius={[4, 4, 0, 0]}
                   />
                   <Bar
                     dataKey="velocity"
                     name="velocity"
-                    fill={`var(--color-velocity)`}
+                    fill="var(--color-velocity)"
+                    radius={[4, 4, 0, 0]}
                   />
                 </BarChart>
               </ResponsiveContainer>

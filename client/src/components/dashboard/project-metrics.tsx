@@ -47,30 +47,39 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
     );
   }
 
+  console.log("Tasks data:", tasks);
+  console.log("Sprints data:", sprints);
+
   // Calculate project progress
   const totalStoryPoints = tasks?.reduce((acc, task) => acc + task.storyPoints, 0) || 0;
-  const completedStoryPoints = tasks?.reduce((acc, task) => 
-    task.status === 'completed' ? acc + task.storyPoints : acc, 0) || 0;
-  const progressPercentage = totalStoryPoints > 0 
-    ? Math.round((completedStoryPoints / totalStoryPoints) * 100) 
+  const completedStoryPoints = tasks?.reduce((acc, task) =>
+    task.status === "completed" ? acc + task.storyPoints : acc,
+    0
+  ) || 0;
+  const progressPercentage = totalStoryPoints > 0
+    ? Math.round((completedStoryPoints / totalStoryPoints) * 100)
     : 0;
 
   // Calculate task status distribution for pie chart
   const taskStatusData = [
-    { name: 'todo', value: tasks?.filter(t => t.status === 'todo').length || 0, label: 'To Do' },
-    { name: 'in_progress', value: tasks?.filter(t => t.status === 'in_progress').length || 0, label: 'In Progress' },
-    { name: 'completed', value: tasks?.filter(t => t.status === 'completed').length || 0, label: 'Completed' },
+    { name: "todo", value: tasks?.filter((t) => t.status === "todo").length || 0, label: "To Do" },
+    { name: "in_progress", value: tasks?.filter((t) => t.status === "in_progress").length || 0, label: "In Progress" },
+    { name: "completed", value: tasks?.filter((t) => t.status === "completed").length || 0, label: "Completed" },
   ];
+
+  console.log("Task status data:", taskStatusData);
 
   // Calculate sprint velocity data
   const velocityData = sprints
-    ?.filter(sprint => sprint.status === 'completed')
-    .map(sprint => ({
+    ?.filter((sprint) => sprint.status === "completed")
+    .map((sprint) => ({
       name: sprint.name,
       velocity: sprint.velocity || 0,
       planned: sprint.capacity,
     }))
     .slice(-5) || [];
+
+  console.log("Velocity data:", velocityData);
 
   // Chart configuration
   const chartConfig = {
@@ -114,18 +123,12 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
                 {completedStoryPoints} / {totalStoryPoints}
               </p>
             </div>
-            <Badge
-              variant="secondary"
-              className="text-lg px-3 py-1"
-            >
+            <Badge variant="secondary" className="text-lg px-3 py-1">
               {progressPercentage}%
             </Badge>
           </div>
           <div className="h-2 bg-muted rounded-full overflow-hidden">
-            <div
-              className="h-full bg-primary"
-              style={{ width: `${progressPercentage}%` }}
-            />
+            <div className="h-full bg-primary" style={{ width: `${progressPercentage}%` }} />
           </div>
         </CardContent>
       </Card>
@@ -152,25 +155,16 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
                     paddingAngle={5}
                     dataKey="value"
                     nameKey="name"
-                    label={({ name, value, percent }) => 
+                    label={({ name, value, percent }) =>
                       `${chartConfig[name as keyof typeof chartConfig].label}: ${value} (${(percent * 100).toFixed(0)}%)`
                     }
                     labelLine={false}
                   >
                     {taskStatusData.map((entry) => (
-                      <Cell
-                        key={entry.name}
-                        fill={`var(--color-${entry.name})`}
-                      />
+                      <Cell key={entry.name} fill={`var(--color-${entry.name})`} />
                     ))}
                   </Pie>
-                  <ChartTooltip 
-                    content={
-                      <ChartTooltipContent 
-                        formatter={(value, name) => [value, chartConfig[name as keyof typeof chartConfig].label]}
-                      />
-                    } 
-                  />
+                  <ChartTooltip content={<ChartTooltipContent formatter={(value, name) => [value, chartConfig[name as keyof typeof chartConfig].label]} />} />
                 </PieChart>
               </ResponsiveContainer>
             </ChartContainer>
@@ -190,37 +184,21 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
           <div className="h-[300px]">
             <ChartContainer config={chartConfig}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart 
-                  data={velocityData}
-                  margin={{ top: 20, right: 30, bottom: 20, left: 30 }}
-                >
-                  <XAxis 
-                    dataKey="name"
-                    tick={{ fill: 'var(--foreground)' }}
-                  />
+                <BarChart data={velocityData} margin={{ top: 20, right: 30, bottom: 20, left: 30 }}>
+                  <XAxis dataKey="name" tick={{ fill: "var(--foreground)" }} />
                   <YAxis
-                    tick={{ fill: 'var(--foreground)' }}
-                    label={{ 
-                      value: 'Story Points',
+                    tick={{ fill: "var(--foreground)" }}
+                    label={{
+                      value: "Story Points",
                       angle: -90,
-                      position: 'insideLeft',
-                      fill: 'var(--foreground)'
+                      position: "insideLeft",
+                      fill: "var(--foreground)",
                     }}
                   />
                   <ChartTooltip content={<ChartTooltipContent />} />
                   <ChartLegend content={<ChartLegendContent />} />
-                  <Bar
-                    dataKey="planned"
-                    name="planned"
-                    fill="var(--color-planned)"
-                    radius={[4, 4, 0, 0]}
-                  />
-                  <Bar
-                    dataKey="velocity"
-                    name="velocity"
-                    fill="var(--color-velocity)"
-                    radius={[4, 4, 0, 0]}
-                  />
+                  <Bar dataKey="planned" name="planned" fill="var(--color-planned)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="velocity" name="velocity" fill="var(--color-velocity)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </ChartContainer>

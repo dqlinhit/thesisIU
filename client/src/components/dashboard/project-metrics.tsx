@@ -19,133 +19,106 @@ interface ProjectMetricsProps {
 }
 
 export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
-  // Existing queries
-  const { data: tasks, isLoading: tasksLoading } = useQuery<Task[]>({
+  // 1. Group all hooks at the top
+  const { data: tasks = [], isLoading: tasksLoading } = useQuery<Task[]>({
     queryKey: [`/api/projects/${projectId}/tasks`],
   });
 
-  const { data: developers, isLoading: developersLoading } = useQuery<User[]>({
+  const { data: developers = [], isLoading: developersLoading } = useQuery<User[]>({
     queryKey: [`/api/projects/${projectId}/developers`],
   });
 
-  const { data: sprints, isLoading: sprintsLoading } = useQuery<Sprint[]>({
+  const { data: sprints = [], isLoading: sprintsLoading } = useQuery<Sprint[]>({
     queryKey: [`/api/projects/${projectId}/sprints`],
   });
 
-  // New query for historical sprint data (last 6 months)
-  const { data: historicalSprints, isLoading: historicalSprintsLoading } = useQuery<Sprint[]>({
+  const { data: historicalSprints = [], isLoading: historicalSprintsLoading } = useQuery<Sprint[]>({
     queryKey: [`/api/projects/${projectId}/sprints/historical`],
-    select: (data) => {
-      const sixMonthsAgo = subMonths(new Date(), 6);
-      console.log("Historical sprints data:", data); // Added console log
-      const filteredSprints = data.filter(sprint => new Date(sprint.endDate) >= sixMonthsAgo);
-      console.log("Filtered historical sprints:", filteredSprints); // Added console log
-      return filteredSprints;
-    },
   });
 
-  const isLoading = tasksLoading || developersLoading || sprintsLoading || historicalSprintsLoading;
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  // Get the active sprint
-  const activeSprint = sprints?.find(sprint => sprint.status === "active");
-
-  // Filter tasks for active sprint
-  const sprintTasks = tasks?.filter(task => activeSprint && task.sprintId === activeSprint.id) || [];
-
-  // Calculate project progress for active sprint
-  const totalStoryPoints = sprintTasks.reduce((acc, task) => acc + task.storyPoints, 0);
-  const completedStoryPoints = sprintTasks.reduce((acc, task) =>
-    task.status === "completed" ? acc + task.storyPoints : acc,
-    0
+  // 2. Memoize all derived data
+  const activeSprint = useMemo(() => 
+    sprints.find(sprint => sprint.status === "active"),
+    [sprints]
   );
-  const progressPercentage = totalStoryPoints > 0
-    ? Math.round((completedStoryPoints / totalStoryPoints) * 100)
-    : 0;
 
-  // Calculate task distribution data for active sprint
-  const taskDistributionData = developers?.map(dev => {
-    const assignedTasks = sprintTasks.filter(task => task.assigneeId === dev.id);
+  const sprintTasks = useMemo(() => 
+    tasks.filter(task => activeSprint && task.sprintId === activeSprint.id),
+    [tasks, activeSprint]
+  );
+
+  const { totalStoryPoints, completedStoryPoints, progressPercentage } = useMemo(() => {
+    const total = sprintTasks.reduce((acc, task) => acc + task.storyPoints, 0);
+    const completed = sprintTasks.reduce((acc, task) =>
+      task.status === "completed" ? acc + task.storyPoints : acc,
+      0
+    );
     return {
-      name: dev.username,
-      total: assignedTasks.length,
-      completed: assignedTasks.filter(task => task.status === 'completed').length,
-      in_progress: assignedTasks.filter(task => task.status === 'in_progress').length,
-      todo: assignedTasks.filter(task => task.status === 'todo').length,
+      totalStoryPoints: total,
+      completedStoryPoints: completed,
+      progressPercentage: total > 0 ? Math.round((completed / total) * 100) : 0
     };
-  }).filter(data => data.total > 0) || [];
+  }, [sprintTasks]);
 
-  // Calculate velocity data
+  const taskDistributionData = useMemo(() => 
+    developers.map(dev => {
+      const assignedTasks = sprintTasks.filter(task => task.assigneeId === dev.id);
+      return {
+        name: dev.username,
+        total: assignedTasks.length,
+        completed: assignedTasks.filter(task => task.status === 'completed').length,
+        in_progress: assignedTasks.filter(task => task.status === 'in_progress').length,
+        todo: assignedTasks.filter(task => task.status === 'todo').length,
+      };
+    }).filter(data => data.total > 0),
+    [developers, sprintTasks]
+  );
+
   const velocityData = useMemo(() => {
-    if (!historicalSprints?.length || !tasks?.length) {
-      console.log('No historical data available:', { 
-        sprints: historicalSprints?.length, 
-        tasks: tasks?.length 
-      });
-      return [];
-    }
+    const sixMonthsAgo = subMonths(new Date(), 6);
+    const filteredSprints = historicalSprints.filter(sprint => 
+      sprint.status === 'completed' && new Date(sprint.endDate) >= sixMonthsAgo
+    );
 
-    return historicalSprints
-      .filter(sprint => sprint.status === 'completed')  // Only include completed sprints
-      .map(sprint => {
-        const sprintTasks = tasks.filter(task => task.sprintId === sprint.id);
-        const completedPoints = sprintTasks
-          .filter(task => task.status === 'completed')
-          .reduce((sum, task) => sum + task.storyPoints, 0);
+    return filteredSprints.map(sprint => {
+      const sprintTasks = tasks.filter(task => task.sprintId === sprint.id);
+      const completedPoints = sprintTasks
+        .filter(task => task.status === 'completed')
+        .reduce((sum, task) => sum + task.storyPoints, 0);
 
-        console.log('Sprint velocity data:', {
-          sprintName: sprint.name,
-          tasksCount: sprintTasks.length,
-          completedPoints
-        });
-
-        return {
-          name: sprint.name,
-          velocity: completedPoints,
-        };
-      })
-      .sort((a, b) => a.name.localeCompare(b.name));
+      return {
+        name: sprint.name,
+        velocity: completedPoints,
+      };
+    }).sort((a, b) => a.name.localeCompare(b.name));
   }, [historicalSprints, tasks]);
 
-  // Calculate priority distribution
-  const priorityData = [
-    { name: "High", value: tasks?.filter(task => task.priority === "high").length || 0 },
-    { name: "Medium", value: tasks?.filter(task => task.priority === "medium").length || 0 },
-    { name: "Low", value: tasks?.filter(task => task.priority === "low").length || 0 },
-  ];
+  const priorityData = useMemo(() => [
+    { name: "High", value: tasks.filter(task => task.priority === "high").length },
+    { name: "Medium", value: tasks.filter(task => task.priority === "medium").length },
+    { name: "Low", value: tasks.filter(task => task.priority === "low").length },
+  ], [tasks]);
 
-  // Calculate burndown data
-  const getBurndownData = () => {
+  const burndownData = useMemo(() => {
     if (!activeSprint) return [];
 
     const sprintStart = new Date(activeSprint.startDate);
     const sprintEnd = new Date(activeSprint.endDate);
     const today = startOfDay(new Date());
 
-    // Get all days in the sprint
     const sprintDays = eachDayOfInterval({ start: sprintStart, end: sprintEnd });
-
-    // Calculate ideal burndown (straight line from total to 0)
     const idealBurndownPerDay = totalStoryPoints / sprintDays.length;
 
-    // Calculate actual burndown for each day
     return sprintDays.map((date, index) => {
       const isInFuture = date > today;
       const idealRemaining = Math.max(0, totalStoryPoints - (idealBurndownPerDay * index));
 
-      // For actual burndown, only calculate up to today
       let actualRemaining = null;
       if (!isInFuture) {
         const completedTasksAtDate = sprintTasks.filter(task =>
           task.status === 'completed' &&
-          new Date(task.completedAt || today) <= date
+          task.completedAt &&
+          new Date(task.completedAt) <= date
         );
         const completedPoints = completedTasksAtDate.reduce((sum, task) => sum + task.storyPoints, 0);
         actualRemaining = totalStoryPoints - completedPoints;
@@ -157,9 +130,17 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
         actual: actualRemaining !== null ? Math.round(actualRemaining) : null,
       };
     });
-  };
+  }, [activeSprint, sprintTasks, totalStoryPoints]);
 
-  const burndownData = getBurndownData();
+  const isLoading = tasksLoading || developersLoading || sprintsLoading || historicalSprintsLoading;
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   // Chart configuration
   const chartConfig = {

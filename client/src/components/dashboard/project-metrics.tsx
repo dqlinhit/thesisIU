@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, TrendingUp, Users, TrendingDown } from "lucide-react";
+import { Loader2, TrendingUp, Users, TrendingDown, Activity, List } from "lucide-react";
 import { type Task, type User, type Sprint } from "@shared/schema";
 import {
   ChartContainer,
@@ -11,29 +11,36 @@ import {
   ChartLegendContent,
 } from "@/components/ui/chart";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, LineChart, Line } from "recharts";
-import { eachDayOfInterval, format, isWithinInterval, startOfDay } from "date-fns";
+import { eachDayOfInterval, format, isWithinInterval, startOfDay, subMonths } from "date-fns";
 
 interface ProjectMetricsProps {
   projectId: number;
 }
 
 export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
-  // Fetch project tasks
+  // Existing queries
   const { data: tasks, isLoading: tasksLoading } = useQuery<Task[]>({
     queryKey: [`/api/projects/${projectId}/tasks`],
   });
 
-  // Fetch project developers
   const { data: developers, isLoading: developersLoading } = useQuery<User[]>({
     queryKey: [`/api/projects/${projectId}/developers`],
   });
 
-  // Fetch sprints to get active sprint
   const { data: sprints, isLoading: sprintsLoading } = useQuery<Sprint[]>({
     queryKey: [`/api/projects/${projectId}/sprints`],
   });
 
-  const isLoading = tasksLoading || developersLoading || sprintsLoading;
+  // New query for historical sprint data (last 6 months)
+  const { data: historicalSprints, isLoading: historicalSprintsLoading } = useQuery<Sprint[]>({
+    queryKey: [`/api/projects/${projectId}/sprints/historical`],
+    select: (data) => {
+      const sixMonthsAgo = subMonths(new Date(), 6);
+      return data.filter(sprint => new Date(sprint.endDate) >= sixMonthsAgo);
+    },
+  });
+
+  const isLoading = tasksLoading || developersLoading || sprintsLoading || historicalSprintsLoading;
 
   if (isLoading) {
     return (
@@ -70,6 +77,26 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
       todo: assignedTasks.filter(task => task.status === 'todo').length,
     };
   }).filter(data => data.total > 0) || [];
+
+  // Calculate velocity data
+  const velocityData = historicalSprints?.map(sprint => {
+    const sprintTasks = tasks?.filter(task => task.sprintId === sprint.id) || [];
+    const completedPoints = sprintTasks
+      .filter(task => task.status === 'completed')
+      .reduce((sum, task) => sum + task.storyPoints, 0);
+
+    return {
+      name: sprint.name,
+      velocity: completedPoints,
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name)) || [];
+
+  // Calculate priority distribution
+  const priorityData = [
+    { name: "High", value: tasks?.filter(task => task.priority === "high").length || 0 },
+    { name: "Medium", value: tasks?.filter(task => task.priority === "medium").length || 0 },
+    { name: "Low", value: tasks?.filter(task => task.priority === "low").length || 0 },
+  ];
 
   // Calculate burndown data
   const getBurndownData = () => {
@@ -132,6 +159,22 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
     actual: {
       label: "Actual Burndown",
       theme: { light: "#3b82f6", dark: "#3b82f6" },
+    },
+    velocity: {
+      label: "Velocity",
+      theme: { light: "#8b5cf6", dark: "#8b5cf6" },
+    },
+    high: {
+      label: "High Priority",
+      theme: { light: "#ef4444", dark: "#ef4444" },
+    },
+    medium: {
+      label: "Medium Priority",
+      theme: { light: "#f97316", dark: "#f97316" },
+    },
+    low: {
+      label: "Low Priority",
+      theme: { light: "#10b981", dark: "#10b981" },
     },
   };
 
@@ -236,6 +279,94 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
               No active sprint selected. Set a sprint as active to view burndown chart.
             </p>
           )}
+        </CardContent>
+      </Card>
+
+      {/* Team Velocity Chart */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Activity className="h-5 w-5" />
+            Team Velocity
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="h-[300px]">
+            <ChartContainer config={chartConfig}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={velocityData}
+                  margin={{ top: 20, right: 30, bottom: 40, left: 30 }}
+                >
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fill: 'var(--foreground)' }}
+                    angle={-45}
+                    textAnchor="end"
+                    height={60}
+                  />
+                  <YAxis
+                    tick={{ fill: 'var(--foreground)' }}
+                    label={{
+                      value: 'Story Points Completed',
+                      angle: -90,
+                      position: 'insideLeft',
+                      fill: 'var(--foreground)',
+                    }}
+                  />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Bar
+                    dataKey="velocity"
+                    name="velocity"
+                    fill="var(--color-velocity)"
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartContainer>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Task Priority Distribution */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <List className="h-5 w-5" />
+            Task Priority Distribution
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="h-[300px]">
+            <ChartContainer config={chartConfig}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={priorityData}
+                  margin={{ top: 20, right: 30, bottom: 20, left: 30 }}
+                >
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fill: 'var(--foreground)' }}
+                  />
+                  <YAxis
+                    tick={{ fill: 'var(--foreground)' }}
+                    label={{
+                      value: 'Number of Tasks',
+                      angle: -90,
+                      position: 'insideLeft',
+                      fill: 'var(--foreground)',
+                    }}
+                  />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Bar
+                    dataKey="value"
+                    fill={(entry) => `var(--color-${entry.name.toLowerCase()})`}
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartContainer>
+          </div>
         </CardContent>
       </Card>
 

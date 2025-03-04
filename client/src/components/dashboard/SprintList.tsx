@@ -10,7 +10,7 @@ import { TaskList } from "./task-list";
 import { useDrop } from 'react-dnd';
 import { queryClient } from "@/lib/queryClient";
 import { Input } from "@/components/ui/input";
-import { Search, Calendar, Target, Users, Zap, Edit, Lock, Unlock } from "lucide-react";
+import { Search, Calendar, Target, Users, Zap, Edit, Lock, Unlock, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -72,6 +72,38 @@ export function SprintList({ projectId }: SprintListProps) {
       </Card>
     );
   }
+
+  const toggleActiveSprint = async (sprintId: number, currentStatus: string) => {
+    try {
+      const response = await fetch(`/api/projects/${projectId}/sprints/${sprintId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          status: currentStatus === "active" ? "planned" : "active" 
+        }),
+      });
+
+      if (!response.ok) throw new Error('Failed to toggle sprint status');
+
+      // If activating this sprint, deactivate all other sprints
+      if (currentStatus !== "active") {
+        const otherActiveSprints = sprints.filter(s => s.status === "active" && s.id !== sprintId);
+        await Promise.all(
+          otherActiveSprints.map(sprint =>
+            fetch(`/api/projects/${projectId}/sprints/${sprint.id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status: "planned" }),
+            })
+          )
+        );
+      }
+
+      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/sprints`] });
+    } catch (error) {
+      console.error('Error toggling sprint status:', error);
+    }
+  };
 
   const sortSprints = (a: Sprint, b: Sprint) => {
     // First, sort by status priority
@@ -136,6 +168,7 @@ export function SprintList({ projectId }: SprintListProps) {
               setSelectedSprint(sprint);
               setIsEditDialogOpen(true);
             }}
+            onToggleActive={() => toggleActiveSprint(sprint.id, sprint.status)}
           />
         ))}
       </div>
@@ -165,9 +198,10 @@ interface SprintCardProps {
   sprint: Sprint;
   projectId: number;
   onEdit: () => void;
+  onToggleActive: () => void;
 }
 
-function SprintCard({ sprint, projectId, onEdit }: SprintCardProps) {
+function SprintCard({ sprint, projectId, onEdit, onToggleActive }: SprintCardProps) {
   const { user } = useAuth();
   const [{ isOver }, drop] = useDrop({
     accept: 'TASK',
@@ -245,6 +279,16 @@ function SprintCard({ sprint, projectId, onEdit }: SprintCardProps) {
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8"
+                onClick={() => onToggleActive()}
+                disabled={sprint.status === "completed" || sprint.locked}
+                title={sprint.status === "active" ? "Deactivate Sprint" : "Set as Active Sprint"}
+              >
+                <Star className={`h-4 w-4 ${sprint.status === "active" ? "fill-yellow-500 text-yellow-500" : ""}`} />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
                 onClick={toggleLock}
                 title={sprint.locked ? "Unlock Sprint" : "Lock Sprint"}
               >
@@ -312,6 +356,7 @@ function SprintCard({ sprint, projectId, onEdit }: SprintCardProps) {
               projectId={projectId}
               sprintId={sprint.id}
               droppable={false}
+              sprint={sprint}
             />
           </div>
         </div>

@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, TrendingUp, Users } from "lucide-react";
-import { type Task, type User } from "@shared/schema";
+import { type Task, type User, type Sprint } from "@shared/schema";
 import {
   ChartContainer,
   ChartTooltip,
@@ -27,7 +27,12 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
     queryKey: [`/api/projects/${projectId}/developers`],
   });
 
-  const isLoading = tasksLoading || developersLoading;
+  // Fetch sprints to get active sprint
+  const { data: sprints, isLoading: sprintsLoading } = useQuery<Sprint[]>({
+    queryKey: [`/api/projects/${projectId}/sprints`],
+  });
+
+  const isLoading = tasksLoading || developersLoading || sprintsLoading;
 
   if (isLoading) {
     return (
@@ -37,19 +42,25 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
     );
   }
 
-  // Calculate project progress
-  const totalStoryPoints = tasks?.reduce((acc, task) => acc + task.storyPoints, 0) || 0;
-  const completedStoryPoints = tasks?.reduce((acc, task) =>
+  // Get the active sprint
+  const activeSprint = sprints?.find(sprint => sprint.status === "active");
+
+  // Filter tasks for active sprint
+  const sprintTasks = tasks?.filter(task => activeSprint && task.sprintId === activeSprint.id) || [];
+
+  // Calculate project progress for active sprint
+  const totalStoryPoints = sprintTasks.reduce((acc, task) => acc + task.storyPoints, 0);
+  const completedStoryPoints = sprintTasks.reduce((acc, task) =>
     task.status === "completed" ? acc + task.storyPoints : acc,
     0
-  ) || 0;
+  );
   const progressPercentage = totalStoryPoints > 0
     ? Math.round((completedStoryPoints / totalStoryPoints) * 100)
     : 0;
 
-  // Calculate task distribution data
+  // Calculate task distribution data for active sprint
   const taskDistributionData = developers?.map(dev => {
-    const assignedTasks = tasks?.filter(task => task.assigneeId === dev.id) || [];
+    const assignedTasks = sprintTasks.filter(task => task.assigneeId === dev.id);
     return {
       name: dev.username,
       total: assignedTasks.length,
@@ -57,7 +68,7 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
       in_progress: assignedTasks.filter(task => task.status === 'in_progress').length,
       todo: assignedTasks.filter(task => task.status === 'todo').length,
     };
-  }) || [];
+  }).filter(data => data.total > 0) || []; // Only show developers with assigned tasks
 
   // Chart configuration
   const chartConfig = {
@@ -82,24 +93,37 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <TrendingUp className="h-5 w-5" />
-            Project Progress
+            Sprint Progress
+            {activeSprint && (
+              <Badge variant="outline" className="ml-2">
+                {activeSprint.name}
+              </Badge>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center justify-between mb-2">
-            <div className="space-y-1">
-              <p className="text-sm font-medium">Story Points Progress</p>
-              <p className="text-2xl font-bold">
-                {completedStoryPoints} / {totalStoryPoints}
-              </p>
-            </div>
-            <Badge variant="secondary" className="text-lg px-3 py-1">
-              {progressPercentage}%
-            </Badge>
-          </div>
-          <div className="h-2 bg-muted rounded-full overflow-hidden">
-            <div className="h-full bg-primary" style={{ width: `${progressPercentage}%` }} />
-          </div>
+          {activeSprint ? (
+            <>
+              <div className="flex items-center justify-between mb-2">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">Story Points Progress</p>
+                  <p className="text-2xl font-bold">
+                    {completedStoryPoints} / {totalStoryPoints}
+                  </p>
+                </div>
+                <Badge variant="secondary" className="text-lg px-3 py-1">
+                  {progressPercentage}%
+                </Badge>
+              </div>
+              <div className="h-2 bg-muted rounded-full overflow-hidden">
+                <div className="h-full bg-primary" style={{ width: `${progressPercentage}%` }} />
+              </div>
+            </>
+          ) : (
+            <p className="text-muted-foreground text-center py-4">
+              No active sprint selected. Set a sprint as active to view progress.
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -108,57 +132,74 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Users className="h-5 w-5" />
-            Task Distribution by Assignee
+            Sprint Task Distribution
+            {activeSprint && (
+              <Badge variant="outline" className="ml-2">
+                {activeSprint.name}
+              </Badge>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="h-[300px]">
-            <ChartContainer config={chartConfig}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={taskDistributionData}
-                  margin={{ top: 20, right: 30, bottom: 40, left: 30 }}
-                >
-                  <XAxis
-                    dataKey="name"
-                    tick={{ fill: 'var(--foreground)' }}
-                    angle={-45}
-                    textAnchor="end"
-                    height={60}
-                  />
-                  <YAxis
-                    tick={{ fill: 'var(--foreground)' }}
-                    label={{
-                      value: 'Number of Tasks',
-                      angle: -90,
-                      position: 'insideLeft',
-                      fill: 'var(--foreground)',
-                    }}
-                  />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <ChartLegend content={<ChartLegendContent />} />
-                  <Bar
-                    dataKey="completed"
-                    stackId="stack"
-                    fill="var(--color-completed)"
-                    radius={[4, 4, 0, 0]}
-                  />
-                  <Bar
-                    dataKey="in_progress"
-                    stackId="stack"
-                    fill="var(--color-in_progress)"
-                    radius={[4, 4, 0, 0]}
-                  />
-                  <Bar
-                    dataKey="todo"
-                    stackId="stack"
-                    fill="var(--color-todo)"
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </ChartContainer>
-          </div>
+          {activeSprint ? (
+            taskDistributionData.length > 0 ? (
+              <div className="h-[300px]">
+                <ChartContainer config={chartConfig}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={taskDistributionData}
+                      margin={{ top: 20, right: 30, bottom: 40, left: 30 }}
+                    >
+                      <XAxis
+                        dataKey="name"
+                        tick={{ fill: 'var(--foreground)' }}
+                        angle={-45}
+                        textAnchor="end"
+                        height={60}
+                      />
+                      <YAxis
+                        tick={{ fill: 'var(--foreground)' }}
+                        label={{
+                          value: 'Number of Tasks',
+                          angle: -90,
+                          position: 'insideLeft',
+                          fill: 'var(--foreground)',
+                        }}
+                      />
+                      <ChartTooltip content={<ChartTooltipContent />} />
+                      <ChartLegend content={<ChartLegendContent />} />
+                      <Bar
+                        dataKey="completed"
+                        stackId="stack"
+                        fill="var(--color-completed)"
+                        radius={[4, 4, 0, 0]}
+                      />
+                      <Bar
+                        dataKey="in_progress"
+                        stackId="stack"
+                        fill="var(--color-in_progress)"
+                        radius={[4, 4, 0, 0]}
+                      />
+                      <Bar
+                        dataKey="todo"
+                        stackId="stack"
+                        fill="var(--color-todo)"
+                        radius={[4, 4, 0, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </ChartContainer>
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-center py-4">
+                No tasks assigned in the active sprint.
+              </p>
+            )
+          ) : (
+            <p className="text-muted-foreground text-center py-4">
+              No active sprint selected. Set a sprint as active to view task distribution.
+            </p>
+          )}
         </CardContent>
       </Card>
     </div>

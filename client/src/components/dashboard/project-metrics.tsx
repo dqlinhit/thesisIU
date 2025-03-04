@@ -93,8 +93,8 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
       // For actual burndown, only calculate up to today
       let actualRemaining = null;
       if (!isInFuture) {
-        const completedTasksAtDate = sprintTasks.filter(task =>
-          task.status === 'completed' &&
+        const completedTasksAtDate = sprintTasks.filter(task => 
+          task.status === 'completed' && 
           new Date(task.completedAt || today) <= date
         );
         const completedPoints = completedTasksAtDate.reduce((sum, task) => sum + task.storyPoints, 0);
@@ -189,61 +189,47 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
             )}
           </CardTitle>
         </CardHeader>
-        <CardContent className="pt-2">
+        <CardContent>
           {activeSprint ? (
-            <div className="h-[300px] w-full overflow-x-auto overflow-y-hidden">
-              <div className="min-w-[600px] h-full">
-                <ChartContainer config={chartConfig}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart
-                      data={burndownData}
-                      margin={{ 
-                        top: 16,
-                        right: 16,
-                        bottom: 24,
-                        left: 24
+            <div className="h-[300px]">
+              <ChartContainer config={chartConfig}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart
+                    data={burndownData}
+                    margin={{ top: 20, right: 30, bottom: 20, left: 30 }}
+                  >
+                    <XAxis
+                      dataKey="date"
+                      tick={{ fill: 'var(--foreground)' }}
+                    />
+                    <YAxis
+                      tick={{ fill: 'var(--foreground)' }}
+                      label={{
+                        value: 'Remaining Story Points',
+                        angle: -90,
+                        position: 'insideLeft',
+                        fill: 'var(--foreground)',
                       }}
-                    >
-                      <XAxis
-                        dataKey="date"
-                        tick={{ fill: 'var(--foreground)', fontSize: '0.75rem' }}
-                        height={24}
-                        angle={-30}
-                        textAnchor="end"
-                        interval={0}
-                      />
-                      <YAxis
-                        tick={{ fill: 'var(--foreground)', fontSize: '0.75rem' }}
-                        width={24}
-                        label={{
-                          value: 'Story Points',
-                          angle: -90,
-                          position: 'insideLeft',
-                          fill: 'var(--foreground)',
-                          fontSize: '0.75rem',
-                          dy: 36
-                        }}
-                      />
-                      <ChartTooltip content={<ChartTooltipContent />} />
-                      <ChartLegend content={<ChartLegendContent />} />
-                      <Line
-                        type="linear"
-                        dataKey="ideal"
-                        name="ideal"
-                        stroke="var(--color-ideal)"
-                        strokeDasharray="4 4"
-                      />
-                      <Line
-                        type="linear"
-                        dataKey="actual"
-                        name="actual"
-                        stroke="var(--color-actual)"
-                        strokeWidth={2}
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </ChartContainer>
-              </div>
+                    />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <ChartLegend content={<ChartLegendContent />} />
+                    <Line
+                      type="linear"
+                      dataKey="ideal"
+                      name="ideal"
+                      stroke="var(--color-ideal)"
+                      strokeDasharray="4 4"
+                    />
+                    <Line
+                      type="linear"
+                      dataKey="actual"
+                      name="actual"
+                      stroke="var(--color-actual)"
+                      strokeWidth={2}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </ChartContainer>
             </div>
           ) : (
             <p className="text-muted-foreground text-center py-4">
@@ -266,66 +252,55 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
             )}
           </CardTitle>
         </CardHeader>
-        <CardContent className="pt-2">
+        <CardContent>
           {activeSprint ? (
             taskDistributionData.length > 0 ? (
-              <div className="h-[300px] w-full overflow-x-auto overflow-y-hidden">
-                <div className="min-w-[600px] h-full">
-                  <ChartContainer config={chartConfig}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={taskDistributionData}
-                        margin={{ 
-                          top: 16,
-                          right: 16,
-                          bottom: 24,
-                          left: 24
+              <div className="h-[300px]">
+                <ChartContainer config={chartConfig}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={taskDistributionData}
+                      margin={{ top: 20, right: 30, bottom: 40, left: 30 }}
+                    >
+                      <XAxis
+                        dataKey="name"
+                        tick={{ fill: 'var(--foreground)' }}
+                        angle={-45}
+                        textAnchor="end"
+                        height={60}
+                      />
+                      <YAxis
+                        tick={{ fill: 'var(--foreground)' }}
+                        label={{
+                          value: 'Number of Tasks',
+                          angle: -90,
+                          position: 'insideLeft',
+                          fill: 'var(--foreground)',
                         }}
-                      >
-                        <XAxis
-                          dataKey="name"
-                          tick={{ fill: 'var(--foreground)', fontSize: '0.75rem' }}
-                          height={24}
-                          angle={-30}
-                          textAnchor="end"
-                          interval={0}
-                        />
-                        <YAxis
-                          tick={{ fill: 'var(--foreground)', fontSize: '0.75rem' }}
-                          width={24}
-                          label={{
-                            value: 'Tasks',
-                            angle: -90,
-                            position: 'insideLeft',
-                            fill: 'var(--foreground)',
-                            fontSize: '0.75rem',
-                            dy: 36
-                          }}
-                        />
-                        <ChartTooltip content={<ChartTooltipContent />} />
-                        <ChartLegend content={<ChartLegendContent />} />
-                        <Bar
-                          dataKey="completed"
-                          stackId="stack"
-                          fill="var(--color-completed)"
-                          radius={[4, 4, 0, 0]}
-                        />
-                        <Bar
-                          dataKey="in_progress"
-                          stackId="stack"
-                          fill="var(--color-in_progress)"
-                          radius={[4, 4, 0, 0]}
-                        />
-                        <Bar
-                          dataKey="todo"
-                          stackId="stack"
-                          fill="var(--color-todo)"
-                          radius={[4, 4, 0, 0]}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </ChartContainer>
-                </div>
+                      />
+                      <ChartTooltip content={<ChartTooltipContent />} />
+                      <ChartLegend content={<ChartLegendContent />} />
+                      <Bar
+                        dataKey="completed"
+                        stackId="stack"
+                        fill="var(--color-completed)"
+                        radius={[4, 4, 0, 0]}
+                      />
+                      <Bar
+                        dataKey="in_progress"
+                        stackId="stack"
+                        fill="var(--color-in_progress)"
+                        radius={[4, 4, 0, 0]}
+                      />
+                      <Bar
+                        dataKey="todo"
+                        stackId="stack"
+                        fill="var(--color-todo)"
+                        radius={[4, 4, 0, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </ChartContainer>
               </div>
             ) : (
               <p className="text-muted-foreground text-center py-4">

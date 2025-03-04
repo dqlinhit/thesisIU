@@ -19,12 +19,13 @@ export const sprints = pgTable("sprints", {
     .references(() => projects.id),
 });
 
-// Tasks table with added sprintId
+// Tasks table with added priority and completedAt
 export const tasks = pgTable("tasks", {
   id: serial("id").primaryKey(),
   title: text("title").notNull(),
   description: text("description").notNull(),
   status: text("status", { enum: ["todo", "in_progress", "completed"] }).notNull(),
+  priority: text("priority", { enum: ["low", "medium", "high"] }).notNull().default("medium"),
   projectId: integer("project_id")
     .notNull()
     .references(() => projects.id),
@@ -34,7 +35,8 @@ export const tasks = pgTable("tasks", {
   storyPoints: integer("story_points").notNull(),
   sprintId: integer("sprint_id")
     .references(() => sprints.id),
-  dueDate: timestamp("due_date"),  // New column
+  dueDate: timestamp("due_date"),
+  completedAt: timestamp("completed_at"),
 });
 
 // Existing tables remain unchanged
@@ -118,6 +120,8 @@ export const insertUserSchema = createInsertSchema(users).extend({
 export const insertProjectSchema = createInsertSchema(projects);
 export const insertTaskSchema = createInsertSchema(tasks).extend({
   dueDate: z.string().nullable().transform(str => str ? new Date(str) : null),
+  priority: z.enum(["low", "medium", "high"]).default("medium"),
+  completedAt: z.string().nullable().transform(str => str ? new Date(str) : null),
 });
 
 export const updateProjectSchema = insertProjectSchema.extend({

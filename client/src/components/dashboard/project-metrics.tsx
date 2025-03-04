@@ -120,8 +120,8 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
       // For actual burndown, only calculate up to today
       let actualRemaining = null;
       if (!isInFuture) {
-        const completedTasksAtDate = sprintTasks.filter(task => 
-          task.status === 'completed' && 
+        const completedTasksAtDate = sprintTasks.filter(task =>
+          task.status === 'completed' &&
           new Date(task.completedAt || today) <= date
         );
         const completedPoints = completedTasksAtDate.reduce((sum, task) => sum + task.storyPoints, 0);
@@ -360,7 +360,8 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
                   <ChartTooltip content={<ChartTooltipContent />} />
                   <Bar
                     dataKey="value"
-                    fill={(entry) => `var(--color-${entry.name.toLowerCase()})`}
+                    name={(entry) => entry.name.toLowerCase()}
+                    fill={`var(--color-${entry.name.toLowerCase()})`}
                     radius={[4, 4, 0, 0]}
                   />
                 </BarChart>

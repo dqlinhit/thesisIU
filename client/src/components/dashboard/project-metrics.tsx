@@ -176,10 +176,10 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
         </CardContent>
       </Card>
 
-      {/* Sprint Burndown Chart - Mobile Optimized */}
+      {/* Sprint Burndown Chart */}
       <Card>
-        <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between">
-          <CardTitle className="flex items-center gap-2 mb-2 sm:mb-0">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
             <TrendingDown className="h-5 w-5" />
             Sprint Burndown
             {activeSprint && (
@@ -189,83 +189,55 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
             )}
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-2">
           {activeSprint ? (
-            <div className="h-[350px] xs:h-[400px] sm:h-[450px] lg:h-[500px] w-full">
+            <div className="h-[250px] sm:h-[300px] lg:h-[350px] w-full">
               <ChartContainer config={chartConfig}>
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart
                     data={burndownData}
-                    margin={{
-                      top: 20,
-                      right: 30,
-                      bottom: 60,
-                      left: 50,
+                    margin={{ 
+                      top: 20, 
+                      right: 20, 
+                      bottom: 40, 
+                      left: 40 
                     }}
                   >
                     <XAxis
                       dataKey="date"
-                      height={60}
-                      tick={{
-                        fill: 'var(--foreground)',
-                        fontSize: '0.75rem',
-                      }}
-                      angle={-45}
+                      tick={{ fill: 'var(--foreground)' }}
+                      height={40}
+                      angle={-30}
                       textAnchor="end"
                       interval={0}
-                      tickMargin={20}
+                      fontSize={12}
                     />
                     <YAxis
-                      tick={{
-                        fill: 'var(--foreground)',
-                        fontSize: '0.75rem',
-                      }}
+                      tick={{ fill: 'var(--foreground)' }}
                       label={{
-                        value: 'Story Points',
+                        value: 'Remaining Story Points',
                         angle: -90,
                         position: 'insideLeft',
                         fill: 'var(--foreground)',
-                        fontSize: '0.75rem',
-                        dy: 40,
-                      }}
-                      width={60}
-                    />
-                    <ChartTooltip
-                      content={<ChartTooltipContent />}
-                      cursor={{ strokeWidth: 2 }}
-                      wrapperStyle={{
-                        backgroundColor: 'var(--background)',
-                        border: '1px solid var(--border)',
-                        borderRadius: '0.5rem',
-                        padding: '0.5rem',
+                        fontSize: 12,
+                        dy: 40
                       }}
                     />
-                    <ChartLegend
-                      content={<ChartLegendContent />}
-                      verticalAlign="bottom"
-                      height={36}
-                      wrapperStyle={{
-                        paddingTop: '1rem',
-                      }}
-                    />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <ChartLegend content={<ChartLegendContent />} />
                     <Line
                       type="linear"
                       dataKey="ideal"
                       name="ideal"
                       stroke="var(--color-ideal)"
-                      strokeWidth={2}
                       strokeDasharray="4 4"
-                      dot={false}
-                      activeDot={{ r: 6, strokeWidth: 2 }}
                     />
                     <Line
                       type="linear"
                       dataKey="actual"
                       name="actual"
                       stroke="var(--color-actual)"
-                      strokeWidth={3}
-                      dot={{ r: 4, strokeWidth: 2 }}
-                      activeDot={{ r: 8, strokeWidth: 2 }}
+                      strokeWidth={2}
                     />
                   </LineChart>
                 </ResponsiveContainer>
@@ -300,11 +272,11 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={taskDistributionData}
-                      margin={{
-                        top: 20,
-                        right: 20,
-                        bottom: 40,
-                        left: 40
+                      margin={{ 
+                        top: 20, 
+                        right: 20, 
+                        bottom: 40, 
+                        left: 40 
                       }}
                     >
                       <XAxis

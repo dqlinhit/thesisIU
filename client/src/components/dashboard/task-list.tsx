@@ -68,8 +68,9 @@ export function TaskList({ projectId, sprintId, droppable = true, sprint, person
 
   const filteredTasks = tasks
     ?.filter(task => {
-      // Apply sprint filter only if not in personal view
-      if (!personalView && (sprintId === null ? task.sprintId !== null : task.sprintId !== sprintId)) return false;
+      // Apply sprint filter
+      if (!task) return false;
+      if (sprintId === null ? task.sprintId !== null : task.sprintId !== sprintId) return false;
 
       // Apply personal view filter
       if (personalView && task.assigneeId !== user?.id) return false;
@@ -85,7 +86,7 @@ export function TaskList({ projectId, sprintId, droppable = true, sprint, person
     })
     || [];
 
-  if (!filteredTasks.length) {
+  if (!tasks?.length) {
     return (
       <div className="text-sm text-muted-foreground text-center py-4">
         {personalView 

@@ -97,7 +97,7 @@ export default function ProjectDetail() {
               <TabsContent value="dashboard" className="mt-6">
                 <div className="space-y-8">
                   {/* Personal View Section */}
-                  <div>
+                  <div className="w-full">
                     <h3 className="text-lg font-semibold mb-4">Personal View</h3>
                     <div className="grid gap-6">
                       <Card>
@@ -120,10 +120,10 @@ export default function ProjectDetail() {
                     </div>
                   </div>
 
-                  <Separator />
+                  <Separator className="my-6" />
 
                   {/* Team View Section */}
-                  <div>
+                  <div className="w-full">
                     <h3 className="text-lg font-semibold mb-4">Team View</h3>
                     <div className="grid gap-6">
                       <ProjectMetrics projectId={projectId} />

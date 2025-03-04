@@ -136,9 +136,9 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
   };
 
   return (
-    <div className="grid gap-6 md:grid-cols-2">
+    <div className="grid gap-6">
       {/* Project Progress */}
-      <Card className="md:col-span-2">
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <TrendingUp className="h-5 w-5" />
@@ -177,7 +177,7 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
       </Card>
 
       {/* Sprint Burndown Chart */}
-      <Card className="md:col-span-2">
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <TrendingDown className="h-5 w-5" />
@@ -189,7 +189,7 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
             )}
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-2">
           {activeSprint ? (
             <div className="h-[250px] sm:h-[300px] lg:h-[350px] w-full">
               <ChartContainer config={chartConfig}>
@@ -252,7 +252,7 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
       </Card>
 
       {/* Task Distribution by Assignee */}
-      <Card className="md:col-span-2">
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Users className="h-5 w-5" />
@@ -264,7 +264,7 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
             )}
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-2">
           {activeSprint ? (
             taskDistributionData.length > 0 ? (
               <div className="h-[250px] sm:h-[300px] lg:h-[350px] w-full">

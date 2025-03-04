@@ -191,9 +191,9 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
         </CardHeader>
         <CardContent className="pt-2">
           {activeSprint ? (
-            <div className="min-h-[200px] h-[min(50vh,400px)]">
+            <div className="h-[300px]">
               <ChartContainer config={chartConfig}>
-                <ResponsiveContainer width="99%" height="100%">
+                <ResponsiveContainer width={600} height="100%">
                   <LineChart
                     data={burndownData}
                     margin={{ 
@@ -267,9 +267,9 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
         <CardContent className="pt-2">
           {activeSprint ? (
             taskDistributionData.length > 0 ? (
-              <div className="min-h-[200px] h-[min(50vh,400px)]">
+              <div className="h-[300px]">
                 <ChartContainer config={chartConfig}>
-                  <ResponsiveContainer width="99%" height="100%">
+                  <ResponsiveContainer width={600} height="100%">
                     <BarChart
                       data={taskDistributionData}
                       margin={{ 

@@ -18,8 +18,14 @@ interface ProjectMetricsProps {
   projectId: number;
 }
 
+// Add interface for velocity data
+interface VelocityDataPoint {
+  name: string;
+  velocity: number;
+}
+
 export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
-  // 1. Group all hooks at the top
+  // Keep existing queries...
   const { data: tasks = [], isLoading: tasksLoading } = useQuery<Task[]>({
     queryKey: [`/api/projects/${projectId}/tasks`],
   });
@@ -36,7 +42,7 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
     queryKey: [`/api/projects/${projectId}/sprints/historical`],
   });
 
-  // 2. Memoize all derived data
+  // Keep existing memoized values...
   const activeSprint = useMemo(() => 
     sprints.find(sprint => sprint.status === "active"),
     [sprints]
@@ -46,6 +52,36 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
     tasks.filter(task => activeSprint && task.sprintId === activeSprint.id),
     [tasks, activeSprint]
   );
+
+  // Refactor velocity data calculation
+  const velocityData: VelocityDataPoint[] = useMemo(() => {
+    const sixMonthsAgo = subMonths(new Date(), 6);
+    const completedSprints = historicalSprints.filter(sprint => 
+      sprint.status === 'completed' && new Date(sprint.endDate) >= sixMonthsAgo
+    );
+
+    console.log('Completed sprints:', completedSprints);
+
+    const data = completedSprints.map(sprint => {
+      const sprintTasks = tasks.filter(task => task.sprintId === sprint.id);
+      const completedPoints = sprintTasks
+        .filter(task => task.status === 'completed')
+        .reduce((sum, task) => sum + task.storyPoints, 0);
+
+      console.log('Sprint velocity:', {
+        sprintName: sprint.name,
+        completedPoints,
+        taskCount: sprintTasks.length
+      });
+
+      return {
+        name: sprint.name,
+        velocity: completedPoints
+      };
+    });
+
+    return data.sort((a, b) => a.name.localeCompare(b.name));
+  }, [historicalSprints, tasks]);
 
   const { totalStoryPoints, completedStoryPoints, progressPercentage } = useMemo(() => {
     const total = sprintTasks.reduce((acc, task) => acc + task.storyPoints, 0);
@@ -73,25 +109,6 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
     }).filter(data => data.total > 0),
     [developers, sprintTasks]
   );
-
-  const velocityData = useMemo(() => {
-    const sixMonthsAgo = subMonths(new Date(), 6);
-    const filteredSprints = historicalSprints.filter(sprint => 
-      sprint.status === 'completed' && new Date(sprint.endDate) >= sixMonthsAgo
-    );
-
-    return filteredSprints.map(sprint => {
-      const sprintTasks = tasks.filter(task => task.sprintId === sprint.id);
-      const completedPoints = sprintTasks
-        .filter(task => task.status === 'completed')
-        .reduce((sum, task) => sum + task.storyPoints, 0);
-
-      return {
-        name: sprint.name,
-        velocity: completedPoints,
-      };
-    }).sort((a, b) => a.name.localeCompare(b.name));
-  }, [historicalSprints, tasks]);
 
   const priorityData = useMemo(() => [
     { name: "High", value: tasks.filter(task => task.priority === "high").length },
@@ -165,7 +182,7 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
       theme: { light: "#3b82f6", dark: "#3b82f6" },
     },
     velocity: {
-      label: "Velocity",
+      label: "Story Points Completed",
       theme: { light: "#8b5cf6", dark: "#8b5cf6" },
     },
     high: {
@@ -296,38 +313,44 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
         </CardHeader>
         <CardContent>
           <div className="h-[300px]">
-            <ChartContainer config={chartConfig}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={velocityData}
-                  margin={{ top: 20, right: 30, bottom: 40, left: 30 }}
-                >
-                  <XAxis
-                    dataKey="name"
-                    tick={{ fill: 'var(--foreground)' }}
-                    angle={-45}
-                    textAnchor="end"
-                    height={60}
-                  />
-                  <YAxis
-                    tick={{ fill: 'var(--foreground)' }}
-                    label={{
-                      value: 'Story Points Completed',
-                      angle: -90,
-                      position: 'insideLeft',
-                      fill: 'var(--foreground)',
-                    }}
-                  />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <Bar
-                    dataKey="velocity"
-                    name="velocity"
-                    fill="var(--color-velocity)"
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </ChartContainer>
+            {velocityData.length > 0 ? (
+              <ChartContainer config={chartConfig}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={velocityData}
+                    margin={{ top: 20, right: 30, bottom: 40, left: 30 }}
+                  >
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fill: 'var(--foreground)' }}
+                      angle={-45}
+                      textAnchor="end"
+                      height={60}
+                    />
+                    <YAxis
+                      tick={{ fill: 'var(--foreground)' }}
+                      label={{
+                        value: 'Story Points Completed',
+                        angle: -90,
+                        position: 'insideLeft',
+                        fill: 'var(--foreground)',
+                      }}
+                    />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <Bar
+                      dataKey="velocity"
+                      fill="var(--color-velocity)"
+                      name="Story Points"
+                      radius={[4, 4, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </ChartContainer>
+            ) : (
+              <div className="flex items-center justify-center h-full text-muted-foreground">
+                No completed sprints data available for velocity tracking
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

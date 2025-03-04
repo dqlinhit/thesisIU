@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/chart";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, LineChart, Line } from "recharts";
 import { eachDayOfInterval, format, isWithinInterval, startOfDay, subMonths } from "date-fns";
+import { useMemo } from "react";
 
 interface ProjectMetricsProps {
   projectId: number;
@@ -36,7 +37,10 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
     queryKey: [`/api/projects/${projectId}/sprints/historical`],
     select: (data) => {
       const sixMonthsAgo = subMonths(new Date(), 6);
-      return data.filter(sprint => new Date(sprint.endDate) >= sixMonthsAgo);
+      console.log("Historical sprints data:", data); // Added console log
+      const filteredSprints = data.filter(sprint => new Date(sprint.endDate) >= sixMonthsAgo);
+      console.log("Filtered historical sprints:", filteredSprints); // Added console log
+      return filteredSprints;
     },
   });
 
@@ -79,17 +83,36 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
   }).filter(data => data.total > 0) || [];
 
   // Calculate velocity data
-  const velocityData = historicalSprints?.map(sprint => {
-    const sprintTasks = tasks?.filter(task => task.sprintId === sprint.id) || [];
-    const completedPoints = sprintTasks
-      .filter(task => task.status === 'completed')
-      .reduce((sum, task) => sum + task.storyPoints, 0);
+  const velocityData = useMemo(() => {
+    if (!historicalSprints?.length || !tasks?.length) {
+      console.log('No historical data available:', { 
+        sprints: historicalSprints?.length, 
+        tasks: tasks?.length 
+      });
+      return [];
+    }
 
-    return {
-      name: sprint.name,
-      velocity: completedPoints,
-    };
-  }).sort((a, b) => a.name.localeCompare(b.name)) || [];
+    return historicalSprints
+      .filter(sprint => sprint.status === 'completed')  // Only include completed sprints
+      .map(sprint => {
+        const sprintTasks = tasks.filter(task => task.sprintId === sprint.id);
+        const completedPoints = sprintTasks
+          .filter(task => task.status === 'completed')
+          .reduce((sum, task) => sum + task.storyPoints, 0);
+
+        console.log('Sprint velocity data:', {
+          sprintName: sprint.name,
+          tasksCount: sprintTasks.length,
+          completedPoints
+        });
+
+        return {
+          name: sprint.name,
+          velocity: completedPoints,
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [historicalSprints, tasks]);
 
   // Calculate priority distribution
   const priorityData = [

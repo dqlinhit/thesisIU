@@ -233,16 +233,21 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers, s
     if (sprint?.locked) return;
 
     try {
-      const response = await fetch(`/api/tasks/${task.id}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status }),
-      });
+      const response = await apiRequest(
+        'PATCH',
+        `/api/tasks/${task.id}/status`,
+        { 
+          status,
+          completedAt: status === 'completed' ? new Date().toISOString() : null
+        }
+      );
 
       if (!response.ok) throw new Error('Failed to update task status');
 
+      // Invalidate queries to refresh data
       queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/tasks`] });
       queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/sprints`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/sprints/historical`] });
     } catch (error) {
       console.error('Error updating task status:', error);
     }

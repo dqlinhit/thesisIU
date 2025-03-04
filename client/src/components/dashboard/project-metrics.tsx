@@ -93,8 +93,8 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
       // For actual burndown, only calculate up to today
       let actualRemaining = null;
       if (!isInFuture) {
-        const completedTasksAtDate = sprintTasks.filter(task => 
-          task.status === 'completed' && 
+        const completedTasksAtDate = sprintTasks.filter(task =>
+          task.status === 'completed' &&
           new Date(task.completedAt || today) <= date
         );
         const completedPoints = completedTasksAtDate.reduce((sum, task) => sum + task.storyPoints, 0);
@@ -136,9 +136,9 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
   };
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-6 md:grid-cols-2">
       {/* Project Progress */}
-      <Card>
+      <Card className="md:col-span-2">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <TrendingUp className="h-5 w-5" />
@@ -177,7 +177,7 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
       </Card>
 
       {/* Sprint Burndown Chart */}
-      <Card>
+      <Card className="md:col-span-2">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <TrendingDown className="h-5 w-5" />
@@ -191,16 +191,26 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
         </CardHeader>
         <CardContent>
           {activeSprint ? (
-            <div className="h-[300px]">
+            <div className="h-[250px] sm:h-[300px] lg:h-[350px] w-full">
               <ChartContainer config={chartConfig}>
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart
                     data={burndownData}
-                    margin={{ top: 20, right: 30, bottom: 20, left: 30 }}
+                    margin={{ 
+                      top: 20, 
+                      right: 20, 
+                      bottom: 40, 
+                      left: 40 
+                    }}
                   >
                     <XAxis
                       dataKey="date"
                       tick={{ fill: 'var(--foreground)' }}
+                      height={40}
+                      angle={-30}
+                      textAnchor="end"
+                      interval={0}
+                      fontSize={12}
                     />
                     <YAxis
                       tick={{ fill: 'var(--foreground)' }}
@@ -209,6 +219,8 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
                         angle: -90,
                         position: 'insideLeft',
                         fill: 'var(--foreground)',
+                        fontSize: 12,
+                        dy: 40
                       }}
                     />
                     <ChartTooltip content={<ChartTooltipContent />} />
@@ -240,7 +252,7 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
       </Card>
 
       {/* Task Distribution by Assignee */}
-      <Card>
+      <Card className="md:col-span-2">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Users className="h-5 w-5" />
@@ -255,19 +267,26 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
         <CardContent>
           {activeSprint ? (
             taskDistributionData.length > 0 ? (
-              <div className="h-[300px]">
+              <div className="h-[250px] sm:h-[300px] lg:h-[350px] w-full">
                 <ChartContainer config={chartConfig}>
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={taskDistributionData}
-                      margin={{ top: 20, right: 30, bottom: 40, left: 30 }}
+                      margin={{ 
+                        top: 20, 
+                        right: 20, 
+                        bottom: 40, 
+                        left: 40 
+                      }}
                     >
                       <XAxis
                         dataKey="name"
                         tick={{ fill: 'var(--foreground)' }}
-                        angle={-45}
+                        angle={-30}
                         textAnchor="end"
                         height={60}
+                        interval={0}
+                        fontSize={12}
                       />
                       <YAxis
                         tick={{ fill: 'var(--foreground)' }}
@@ -276,6 +295,8 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
                           angle: -90,
                           position: 'insideLeft',
                           fill: 'var(--foreground)',
+                          fontSize: 12,
+                          dy: 40
                         }}
                       />
                       <ChartTooltip content={<ChartTooltipContent />} />

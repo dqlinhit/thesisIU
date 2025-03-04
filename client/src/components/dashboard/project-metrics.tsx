@@ -361,7 +361,7 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
                   <Bar
                     dataKey="value"
                     name={(entry) => entry.name.toLowerCase()}
-                    fill={`var(--color-${entry.name.toLowerCase()})`}
+                    fill={(entry) => `var(--color-${entry.name.toLowerCase()})`}
                     radius={[4, 4, 0, 0]}
                   />
                 </BarChart>

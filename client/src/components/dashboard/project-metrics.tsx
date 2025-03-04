@@ -191,36 +191,36 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
         </CardHeader>
         <CardContent className="pt-2">
           {activeSprint ? (
-            <div className="h-[250px] sm:h-[300px] lg:h-[350px] w-full">
+            <div className="min-h-[200px] h-[min(50vh,400px)]">
               <ChartContainer config={chartConfig}>
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="99%" height="100%">
                   <LineChart
                     data={burndownData}
                     margin={{ 
-                      top: 20, 
-                      right: 20, 
-                      bottom: 40, 
-                      left: 40 
+                      top: 16,
+                      right: 16,
+                      bottom: 24,
+                      left: 24
                     }}
                   >
                     <XAxis
                       dataKey="date"
-                      tick={{ fill: 'var(--foreground)' }}
-                      height={40}
+                      tick={{ fill: 'var(--foreground)', fontSize: '0.75rem' }}
+                      height={24}
                       angle={-30}
                       textAnchor="end"
                       interval={0}
-                      fontSize={12}
                     />
                     <YAxis
-                      tick={{ fill: 'var(--foreground)' }}
+                      tick={{ fill: 'var(--foreground)', fontSize: '0.75rem' }}
+                      width={24}
                       label={{
-                        value: 'Remaining Story Points',
+                        value: 'Story Points',
                         angle: -90,
                         position: 'insideLeft',
                         fill: 'var(--foreground)',
-                        fontSize: 12,
-                        dy: 40
+                        fontSize: '0.75rem',
+                        dy: 36
                       }}
                     />
                     <ChartTooltip content={<ChartTooltipContent />} />
@@ -267,36 +267,36 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
         <CardContent className="pt-2">
           {activeSprint ? (
             taskDistributionData.length > 0 ? (
-              <div className="h-[250px] sm:h-[300px] lg:h-[350px] w-full">
+              <div className="min-h-[200px] h-[min(50vh,400px)]">
                 <ChartContainer config={chartConfig}>
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="99%" height="100%">
                     <BarChart
                       data={taskDistributionData}
                       margin={{ 
-                        top: 20, 
-                        right: 20, 
-                        bottom: 40, 
-                        left: 40 
+                        top: 16,
+                        right: 16,
+                        bottom: 24,
+                        left: 24
                       }}
                     >
                       <XAxis
                         dataKey="name"
-                        tick={{ fill: 'var(--foreground)' }}
+                        tick={{ fill: 'var(--foreground)', fontSize: '0.75rem' }}
+                        height={24}
                         angle={-30}
                         textAnchor="end"
-                        height={60}
                         interval={0}
-                        fontSize={12}
                       />
                       <YAxis
-                        tick={{ fill: 'var(--foreground)' }}
+                        tick={{ fill: 'var(--foreground)', fontSize: '0.75rem' }}
+                        width={24}
                         label={{
-                          value: 'Number of Tasks',
+                          value: 'Tasks',
                           angle: -90,
                           position: 'insideLeft',
                           fill: 'var(--foreground)',
-                          fontSize: 12,
-                          dy: 40
+                          fontSize: '0.75rem',
+                          dy: 36
                         }}
                       />
                       <ChartTooltip content={<ChartTooltipContent />} />

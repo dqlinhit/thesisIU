@@ -24,7 +24,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { TaskForm } from "./task-form";
-import { format } from "date-fns";
+import { format, parseISO, isValid } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -66,6 +66,32 @@ export function TaskList({ projectId, sprintId, droppable = true, sprint, person
     );
   }
 
+  // Sort function for tasks
+  const sortTasks = (a: Task, b: Task) => {
+    // First sort by due date (null dates come last)
+    if (a.dueDate && b.dueDate) {
+      const dateA = parseISO(a.dueDate);
+      const dateB = parseISO(b.dueDate);
+      if (isValid(dateA) && isValid(dateB)) {
+        const dateDiff = dateA.getTime() - dateB.getTime();
+        if (dateDiff !== 0) return dateDiff;
+      }
+    } else if (a.dueDate) {
+      return -1; // a has due date, b doesn't
+    } else if (b.dueDate) {
+      return 1; // b has due date, a doesn't
+    }
+
+    // Then sort by status priority
+    const statusPriority = {
+      completed: 2,
+      in_progress: 1,
+      todo: 0
+    };
+    return statusPriority[a.status as keyof typeof statusPriority] - 
+           statusPriority[b.status as keyof typeof statusPriority];
+  };
+
   const filteredTasks = tasks
     ?.filter(task => {
       // Apply sprint filter
@@ -84,7 +110,7 @@ export function TaskList({ projectId, sprintId, droppable = true, sprint, person
 
       return true;
     })
-    || [];
+    .sort(sortTasks) || [];
 
   if (!tasks?.length) {
     return (

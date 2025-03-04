@@ -31,6 +31,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 interface Sprint {
   id: number;
   locked: boolean;
+  status: string; // Added status field
 }
 
 interface TaskListProps {
@@ -48,6 +49,11 @@ export function TaskList({ projectId, sprintId, droppable = true, sprint, person
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const { user } = useAuth();
 
+  // Add sprints query to get active sprint
+  const { data: sprints, isLoading: sprintsLoading } = useQuery<Sprint[]>({
+    queryKey: [`/api/projects/${projectId}/sprints`],
+  });
+
   const { data: tasks, isLoading: tasksLoading } = useQuery<Task[]>({
     queryKey: [`/api/projects/${projectId}/tasks`],
   });
@@ -56,7 +62,7 @@ export function TaskList({ projectId, sprintId, droppable = true, sprint, person
     queryKey: [`/api/projects/${projectId}/developers`],
   });
 
-  const isLoading = tasksLoading || developersLoading;
+  const isLoading = tasksLoading || developersLoading || sprintsLoading;
 
   if (isLoading) {
     return (
@@ -66,12 +72,15 @@ export function TaskList({ projectId, sprintId, droppable = true, sprint, person
     );
   }
 
+  // Get active sprint
+  const activeSprint = sprints?.find(s => s.status === "active");
+
   // Sort function for tasks
   const sortTasks = (a: Task, b: Task) => {
     // First sort by due date (null dates come last)
     if (a.dueDate && b.dueDate) {
-      const dateA = parseISO(a.dueDate);
-      const dateB = parseISO(b.dueDate);
+      const dateA = new Date(a.dueDate);
+      const dateB = new Date(b.dueDate);
       if (isValid(dateA) && isValid(dateB)) {
         const dateDiff = dateA.getTime() - dateB.getTime();
         if (dateDiff !== 0) return dateDiff;
@@ -88,25 +97,39 @@ export function TaskList({ projectId, sprintId, droppable = true, sprint, person
       in_progress: 1,
       todo: 0
     };
-    return statusPriority[a.status as keyof typeof statusPriority] - 
+    return statusPriority[a.status as keyof typeof statusPriority] -
            statusPriority[b.status as keyof typeof statusPriority];
   };
 
   const filteredTasks = tasks
     ?.filter(task => {
-      // Apply sprint filter
       if (!task) return false;
-      if (sprintId === null ? task.sprintId !== null : task.sprintId !== sprintId) return false;
 
-      // Apply personal view filter
-      if (personalView && task.assigneeId !== user?.id) return false;
+      // For personal view, show tasks:
+      // 1. Assigned to current user
+      // 2. In active sprint only
+      if (personalView) {
+        return (
+          task.assigneeId === user?.id &&
+          task.sprintId === activeSprint?.id
+        );
+      }
+
+      // For regular view (backlog or sprint board)
+      if (sprintId === null ? task.sprintId !== null : task.sprintId !== sprintId) {
+        return false;
+      }
 
       // Apply search filter
       if (!task.title.toLowerCase().includes(searchQuery.toLowerCase()) &&
-          !task.description.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+          !task.description.toLowerCase().includes(searchQuery.toLowerCase())) {
+        return false;
+      }
 
       // Apply status filter
-      if (statusFilter !== "all" && task.status !== statusFilter) return false;
+      if (statusFilter !== "all" && task.status !== statusFilter) {
+        return false;
+      }
 
       return true;
     })
@@ -115,8 +138,8 @@ export function TaskList({ projectId, sprintId, droppable = true, sprint, person
   if (!tasks?.length) {
     return (
       <div className="text-sm text-muted-foreground text-center py-4">
-        {personalView 
-          ? "No tasks assigned to you" 
+        {personalView
+          ? "No tasks assigned to you in the active sprint"
           : (sprintId === null ? "No tasks in backlog" : "No tasks in this sprint")}
       </div>
     );

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, TrendingUp, Users } from "lucide-react";
+import { Loader2, TrendingUp, Users, TrendingDown } from "lucide-react";
 import { type Task, type User, type Sprint } from "@shared/schema";
 import {
   ChartContainer,
@@ -10,7 +10,8 @@ import {
   ChartLegend,
   ChartLegendContent,
 } from "@/components/ui/chart";
-import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, LineChart, Line } from "recharts";
+import { eachDayOfInterval, format, isWithinInterval, startOfDay } from "date-fns";
 
 interface ProjectMetricsProps {
   projectId: number;
@@ -68,7 +69,47 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
       in_progress: assignedTasks.filter(task => task.status === 'in_progress').length,
       todo: assignedTasks.filter(task => task.status === 'todo').length,
     };
-  }).filter(data => data.total > 0) || []; // Only show developers with assigned tasks
+  }).filter(data => data.total > 0) || [];
+
+  // Calculate burndown data
+  const getBurndownData = () => {
+    if (!activeSprint) return [];
+
+    const sprintStart = new Date(activeSprint.startDate);
+    const sprintEnd = new Date(activeSprint.endDate);
+    const today = startOfDay(new Date());
+
+    // Get all days in the sprint
+    const sprintDays = eachDayOfInterval({ start: sprintStart, end: sprintEnd });
+
+    // Calculate ideal burndown (straight line from total to 0)
+    const idealBurndownPerDay = totalStoryPoints / sprintDays.length;
+
+    // Calculate actual burndown for each day
+    return sprintDays.map((date, index) => {
+      const isInFuture = date > today;
+      const idealRemaining = Math.max(0, totalStoryPoints - (idealBurndownPerDay * index));
+
+      // For actual burndown, only calculate up to today
+      let actualRemaining = null;
+      if (!isInFuture) {
+        const completedTasksAtDate = sprintTasks.filter(task => 
+          task.status === 'completed' && 
+          new Date(task.completedAt || today) <= date
+        );
+        const completedPoints = completedTasksAtDate.reduce((sum, task) => sum + task.storyPoints, 0);
+        actualRemaining = totalStoryPoints - completedPoints;
+      }
+
+      return {
+        date: format(date, 'MMM d'),
+        ideal: Math.round(idealRemaining),
+        actual: actualRemaining !== null ? Math.round(actualRemaining) : null,
+      };
+    });
+  };
+
+  const burndownData = getBurndownData();
 
   // Chart configuration
   const chartConfig = {
@@ -83,6 +124,14 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
     todo: {
       label: "To Do",
       theme: { light: "#94a3b8", dark: "#94a3b8" },
+    },
+    ideal: {
+      label: "Ideal Burndown",
+      theme: { light: "#94a3b8", dark: "#94a3b8" },
+    },
+    actual: {
+      label: "Actual Burndown",
+      theme: { light: "#3b82f6", dark: "#3b82f6" },
     },
   };
 
@@ -122,6 +171,69 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
           ) : (
             <p className="text-muted-foreground text-center py-4">
               No active sprint selected. Set a sprint as active to view progress.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Sprint Burndown Chart */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <TrendingDown className="h-5 w-5" />
+            Sprint Burndown
+            {activeSprint && (
+              <Badge variant="outline" className="ml-2">
+                {activeSprint.name}
+              </Badge>
+            )}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {activeSprint ? (
+            <div className="h-[300px]">
+              <ChartContainer config={chartConfig}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart
+                    data={burndownData}
+                    margin={{ top: 20, right: 30, bottom: 20, left: 30 }}
+                  >
+                    <XAxis
+                      dataKey="date"
+                      tick={{ fill: 'var(--foreground)' }}
+                    />
+                    <YAxis
+                      tick={{ fill: 'var(--foreground)' }}
+                      label={{
+                        value: 'Remaining Story Points',
+                        angle: -90,
+                        position: 'insideLeft',
+                        fill: 'var(--foreground)',
+                      }}
+                    />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <ChartLegend content={<ChartLegendContent />} />
+                    <Line
+                      type="linear"
+                      dataKey="ideal"
+                      name="ideal"
+                      stroke="var(--color-ideal)"
+                      strokeDasharray="4 4"
+                    />
+                    <Line
+                      type="linear"
+                      dataKey="actual"
+                      name="actual"
+                      stroke="var(--color-actual)"
+                      strokeWidth={2}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </ChartContainer>
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-center py-4">
+              No active sprint selected. Set a sprint as active to view burndown chart.
             </p>
           )}
         </CardContent>

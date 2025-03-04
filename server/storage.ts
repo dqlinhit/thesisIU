@@ -161,7 +161,10 @@ export class DatabaseStorage implements IStorage {
   async updateTaskStatus(id: number, status: Task["status"]): Promise<Task> {
     const [task] = await db
       .update(tasks)
-      .set({ status })
+      .set({ 
+        status,
+        completedAt: status === "completed" ? new Date().toISOString() : null 
+      })
       .where(eq(tasks.id, id))
       .returning();
     return task;

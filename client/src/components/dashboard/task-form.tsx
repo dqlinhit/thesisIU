@@ -55,10 +55,11 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
       description: initialData?.description ?? "",
       status: initialData?.status ?? "todo",
       projectId,
-      assigneeId: initialData?.assigneeId,
+      assigneeId: initialData?.assigneeId ?? undefined,
       storyPoints: initialData?.storyPoints ?? 0,
       dueDate: initialData?.dueDate ?? null,
       priority: initialData?.priority ?? "medium",
+      sprintId: initialData?.sprintId ?? null,
     },
   });
 
@@ -76,19 +77,6 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
       }
       return res.json();
     },
-    onSuccess: (task: Task) => {
-      console.log('Task created successfully:', task);
-      invalidateQueries();
-      showSuccessToast("Task created successfully");
-    },
-    onError: (error: Error) => {
-      console.error('Error creating task:', error);
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    }
   });
 
   const updateTask = useMutation({
@@ -105,19 +93,6 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
       }
       return res.json();
     },
-    onSuccess: (task: Task) => {
-      console.log('Task updated successfully:', task);
-      invalidateQueries();
-      showSuccessToast("Task updated successfully");
-    },
-    onError: (error: Error) => {
-      console.error('Error updating task:', error);
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    }
   });
 
   const invalidateQueries = () => {
@@ -129,33 +104,33 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
     });
   };
 
-  const showSuccessToast = (message: string) => {
-    toast({
-      title: "Success",
-      description: message,
-    });
-
-    form.reset();
-    onSuccess?.();
-  };
-
-  async function onSubmit(data: FormValues) {
-    console.log('Form submitted with data:', data);
+  const handleSubmit = async (values: FormValues) => {
     try {
+      console.log('Form submitted with values:', values);
+
       if (isEditMode) {
-        await updateTask.mutateAsync(data);
+        await updateTask.mutateAsync(values);
       } else {
-        await createTask.mutateAsync(data);
+        await createTask.mutateAsync(values);
       }
+
+      console.log('Task operation successful');
+      invalidateQueries();
+      toast({
+        title: "Success",
+        description: `Task ${isEditMode ? 'updated' : 'created'} successfully`,
+      });
+      form.reset();
+      onSuccess?.();
     } catch (error) {
-      console.error('Form submission error:', error);
+      console.error('Task operation failed:', error);
       toast({
         title: "Error",
         description: (error as Error).message,
         variant: "destructive",
       });
     }
-  }
+  };
 
   if (loadingDevelopers) {
     return <div>Loading project developers...</div>;
@@ -169,7 +144,7 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
         <FormField
           control={form.control}
           name="title"

@@ -64,32 +64,60 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
 
   const createTask = useMutation({
     mutationFn: async (data: FormValues) => {
+      console.log('Creating task with data:', data);
       const res = await apiRequest(
         "POST",
         `/api/projects/${projectId}/tasks`,
         data
       );
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to create task');
+      }
       return res.json();
     },
     onSuccess: (task: Task) => {
+      console.log('Task created successfully:', task);
       invalidateQueries();
       showSuccessToast("Task created successfully");
     },
+    onError: (error: Error) => {
+      console.error('Error creating task:', error);
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
   });
 
   const updateTask = useMutation({
     mutationFn: async (data: FormValues) => {
+      console.log('Updating task with data:', data);
       const res = await apiRequest(
         "PATCH",
         `/api/tasks/${initialData!.id}`,
         data
       );
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || 'Failed to update task');
+      }
       return res.json();
     },
     onSuccess: (task: Task) => {
+      console.log('Task updated successfully:', task);
       invalidateQueries();
       showSuccessToast("Task updated successfully");
     },
+    onError: (error: Error) => {
+      console.error('Error updating task:', error);
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
   });
 
   const invalidateQueries = () => {
@@ -110,22 +138,23 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
     // Reset form and close dialog
     form.reset();
     onSuccess?.();
-    document.querySelector<HTMLButtonElement>('[aria-label="Close"]')?.click();
-  };
-
-  const onError = (error: Error) => {
-    toast({
-      title: "Error",
-      description: error.message,
-      variant: "destructive",
-    });
   };
 
   const onSubmit = async (data: FormValues) => {
-    if (isEditMode) {
-      updateTask.mutate(data, { onError });
-    } else {
-      createTask.mutate(data, { onError });
+    console.log('Form submitted with data:', data);
+    try {
+      if (isEditMode) {
+        await updateTask.mutateAsync(data);
+      } else {
+        await createTask.mutateAsync(data);
+      }
+    } catch (error) {
+      console.error('Form submission error:', error);
+      toast({
+        title: "Error",
+        description: (error as Error).message,
+        variant: "destructive",
+      });
     }
   };
 
@@ -266,7 +295,7 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
                 <FormLabel>Status</FormLabel>
                 <Select
                   onValueChange={field.onChange}
-                  defaultValue={field.value}
+                  value={field.value}
                 >
                   <FormControl>
                     <SelectTrigger>

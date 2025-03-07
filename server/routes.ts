@@ -73,32 +73,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     if (req.user.role !== "manager") return res.sendStatus(403);
 
-    const parsed = insertTaskSchema.safeParse({
-      ...req.body,
-      projectId: Number(req.params.projectId),
-    });
-    if (!parsed.success) return res.status(400).send(parsed.error.message);
+    try {
+      const parsed = insertTaskSchema.safeParse({
+        ...req.body,
+        projectId: Number(req.params.projectId),
+      });
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.message });
 
-    const task = await storage.createTask(parsed.data);
-    res.status(201).json(task);
+      const task = await storage.createTask(parsed.data);
+      res.status(201).json(task);
+    } catch (error) {
+      console.error('Error creating task:', error);
+      res.status(500).json({ error: "Failed to create task" });
+    }
   });
 
   app.patch("/api/tasks/:taskId", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
-    const task = await storage.getTask(Number(req.params.taskId));
-    if (!task) return res.status(404).send("Task not found");
+    try {
+      const task = await storage.getTask(Number(req.params.taskId));
+      if (!task) return res.status(404).json({ error: "Task not found" });
 
-    // Only allow managers or the assigned user to update the task
-    if (req.user.role !== "manager" && task.assigneeId !== req.user.id) {
-      return res.sendStatus(403);
+      // Only allow managers or the assigned user to update the task
+      if (req.user.role !== "manager" && task.assigneeId !== req.user.id) {
+        return res.sendStatus(403);
+      }
+
+      const parsed = insertTaskSchema.partial().safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.message });
+
+      const updatedTask = await storage.updateTask(task.id, parsed.data);
+      res.json(updatedTask);
+    } catch (error) {
+      console.error('Error updating task:', error);
+      res.status(500).json({ error: "Failed to update task" });
     }
-
-    const parsed = insertTaskSchema.partial().safeParse(req.body);
-    if (!parsed.success) return res.status(400).send(parsed.error.message);
-
-    const updatedTask = await storage.updateTask(task.id, parsed.data);
-    res.json(updatedTask);
   });
 
   app.patch("/api/tasks/:taskId/status", async (req, res) => {

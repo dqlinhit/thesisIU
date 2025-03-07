@@ -48,6 +48,12 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
     queryKey: [`/api/projects/${projectId}/developers`],
   });
 
+  console.log('Initializing form with values:', {
+    projectId,
+    initialData,
+    isEditMode
+  });
+
   const form = useForm<FormValues>({
     resolver: zodResolver(insertTaskSchema),
     defaultValues: {
@@ -66,32 +72,46 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
   const createTask = useMutation({
     mutationFn: async (data: FormValues) => {
       console.log('Creating task with data:', data);
-      const res = await apiRequest(
-        "POST",
-        `/api/projects/${projectId}/tasks`,
-        data
-      );
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.message || 'Failed to create task');
+      try {
+        const res = await apiRequest(
+          "POST",
+          `/api/projects/${projectId}/tasks`,
+          data
+        );
+        if (!res.ok) {
+          const error = await res.json();
+          throw new Error(error.message || 'Failed to create task');
+        }
+        const result = await res.json();
+        console.log('Create task API response:', result);
+        return result;
+      } catch (error) {
+        console.error('Create task API error:', error);
+        throw error;
       }
-      return res.json();
     },
   });
 
   const updateTask = useMutation({
     mutationFn: async (data: FormValues) => {
       console.log('Updating task with data:', data);
-      const res = await apiRequest(
-        "PATCH",
-        `/api/tasks/${initialData!.id}`,
-        data
-      );
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.message || 'Failed to update task');
+      try {
+        const res = await apiRequest(
+          "PATCH",
+          `/api/tasks/${initialData!.id}`,
+          data
+        );
+        if (!res.ok) {
+          const error = await res.json();
+          throw new Error(error.message || 'Failed to update task');
+        }
+        const result = await res.json();
+        console.log('Update task API response:', result);
+        return result;
+      } catch (error) {
+        console.error('Update task API error:', error);
+        throw error;
       }
-      return res.json();
     },
   });
 
@@ -105,13 +125,14 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
   };
 
   const handleSubmit = async (values: FormValues) => {
+    console.log('Form submitted with values:', values);
     try {
-      console.log('Form submitted with values:', values);
-
       if (isEditMode) {
-        await updateTask.mutateAsync(values);
+        const result = await updateTask.mutateAsync(values);
+        console.log('Update task mutation completed:', result);
       } else {
-        await createTask.mutateAsync(values);
+        const result = await createTask.mutateAsync(values);
+        console.log('Create task mutation completed:', result);
       }
 
       console.log('Task operation successful');
@@ -132,6 +153,12 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
     }
   };
 
+  const onSubmitWrapper = (e: React.FormEvent) => {
+    e.preventDefault();
+    console.log('Form submit event triggered');
+    form.handleSubmit(handleSubmit)(e);
+  };
+
   if (loadingDevelopers) {
     return <div>Loading project developers...</div>;
   }
@@ -144,7 +171,7 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+      <form onSubmit={onSubmitWrapper} className="space-y-4">
         <FormField
           control={form.control}
           name="title"
@@ -338,7 +365,7 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
             {isSubmitting && (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             )}
-            {isEditMode ? "Update" : "Create"} Task
+            {isEditMode ? 'Update' : 'Create'} Task
           </Button>
         </div>
       </form>

@@ -22,7 +22,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { insertTaskSchema, type Task, type User } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Loader2 } from "lucide-react";
+import { Loader2, ArrowUpCircle, ArrowRightCircle, ArrowDownCircle } from "lucide-react";
 import { DialogClose } from "@radix-ui/react-dialog";
 import { z } from "zod";
 import { format } from "date-fns";
@@ -58,6 +58,7 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
       assigneeId: initialData?.assigneeId,
       storyPoints: initialData?.storyPoints ?? 0,
       dueDate: initialData?.dueDate ?? null,
+      priority: initialData?.priority ?? "medium",
     },
   });
 
@@ -92,7 +93,6 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
   });
 
   const invalidateQueries = () => {
-    // Invalidate both tasks and sprints queries
     queryClient.invalidateQueries({
       queryKey: [`/api/projects/${projectId}/tasks`],
     });
@@ -170,78 +170,121 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
           )}
         />
 
-        <FormField
-          control={form.control}
-          name="assigneeId"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Assignee</FormLabel>
-              <Select
-                onValueChange={(value) => field.onChange(Number(value))}
-                value={field.value?.toString()}
-              >
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a developer" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {developers?.map((developer) => (
-                    <SelectItem key={developer.id} value={developer.id.toString()}>
-                      {developer.username} ({developer.role})
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <FormField
+            control={form.control}
+            name="assigneeId"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Assignee</FormLabel>
+                <Select
+                  onValueChange={(value) => field.onChange(Number(value))}
+                  value={field.value?.toString()}
+                >
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a developer" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {developers?.map((developer) => (
+                      <SelectItem key={developer.id} value={developer.id.toString()}>
+                        {developer.username} ({developer.role})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="priority"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Priority</FormLabel>
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select priority" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="high">
+                      <div className="flex items-center gap-2">
+                        <ArrowUpCircle className="h-4 w-4 text-red-500" />
+                        High
+                      </div>
                     </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+                    <SelectItem value="medium">
+                      <div className="flex items-center gap-2">
+                        <ArrowRightCircle className="h-4 w-4 text-yellow-500" />
+                        Medium
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="low">
+                      <div className="flex items-center gap-2">
+                        <ArrowDownCircle className="h-4 w-4 text-green-500" />
+                        Low
+                      </div>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
 
-        <FormField
-          control={form.control}
-          name="storyPoints"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Story Points</FormLabel>
-              <FormControl>
-                <Input
-                  type="number"
-                  min={0}
-                  {...field}
-                  onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="status"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Status</FormLabel>
-              <Select
-                onValueChange={field.onChange}
-                defaultValue={field.value}
-              >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <FormField
+            control={form.control}
+            name="storyPoints"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Story Points</FormLabel>
                 <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a status" />
-                  </SelectTrigger>
+                  <Input
+                    type="number"
+                    min={0}
+                    {...field}
+                    onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                  />
                 </FormControl>
-                <SelectContent>
-                  <SelectItem value="todo">To Do</SelectItem>
-                  <SelectItem value="in_progress">In Progress</SelectItem>
-                  <SelectItem value="completed">Completed</SelectItem>
-                </SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="status"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Status</FormLabel>
+                <Select
+                  onValueChange={field.onChange}
+                  defaultValue={field.value}
+                >
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a status" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="todo">To Do</SelectItem>
+                    <SelectItem value="in_progress">In Progress</SelectItem>
+                    <SelectItem value="completed">Completed</SelectItem>
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+
         <FormField
           control={form.control}
           name="dueDate"

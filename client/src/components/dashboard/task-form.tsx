@@ -135,12 +135,11 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
       description: message,
     });
 
-    // Reset form and close dialog
     form.reset();
     onSuccess?.();
   };
 
-  const onSubmit = async (data: FormValues) => {
+  async function onSubmit(data: FormValues) {
     console.log('Form submitted with data:', data);
     try {
       if (isEditMode) {
@@ -156,7 +155,7 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
         variant: "destructive",
       });
     }
-  };
+  }
 
   if (loadingDevelopers) {
     return <div>Loading project developers...</div>;
@@ -329,6 +328,7 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
                         "w-full pl-3 text-left font-normal",
                         !field.value && "text-muted-foreground"
                       )}
+                      type="button"
                     >
                       {field.value ? (
                         format(new Date(field.value), "PPP")

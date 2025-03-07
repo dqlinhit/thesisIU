@@ -60,11 +60,22 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
       sprint.status === 'completed' && new Date(sprint.endDate) >= sixMonthsAgo
     );
 
+    console.log('Historical Sprints:', historicalSprints);
+    console.log('Completed Sprints:', completedSprints);
+
     const data = completedSprints.map(sprint => {
       const sprintTasks = tasks.filter(task => task.sprintId === sprint.id);
       const completedPoints = sprintTasks
         .filter(task => task.status === 'completed')
         .reduce((sum, task) => sum + task.storyPoints, 0);
+
+      console.log('Sprint Velocity Data:', {
+        sprintId: sprint.id,
+        sprintName: sprint.name,
+        tasksCount: sprintTasks.length,
+        completedTasksCount: sprintTasks.filter(task => task.status === 'completed').length,
+        completedPoints
+      });
 
       return {
         name: sprint.name,
@@ -72,7 +83,10 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
       };
     });
 
-    return data.sort((a, b) => a.name.localeCompare(b.name));
+    const sortedData = data.sort((a, b) => a.name.localeCompare(b.name));
+    console.log('Final Velocity Data:', sortedData);
+
+    return sortedData;
   }, [historicalSprints, tasks]);
 
   const { totalStoryPoints, completedStoryPoints, progressPercentage } = useMemo(() => {

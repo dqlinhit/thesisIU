@@ -34,6 +34,7 @@ export interface IStorage {
   getSprints(projectId: number): Promise<Sprint[]>;
   createSprint(sprint: InsertSprint): Promise<Sprint>;
   updateSprint(id: number, sprint: Partial<InsertSprint>): Promise<Sprint>;
+  deleteSprint(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -209,6 +210,10 @@ export class DatabaseStorage implements IStorage {
       .where(eq(sprints.id, id))
       .returning();
     return sprint;
+  }
+
+  async deleteSprint(id: number): Promise<void> {
+    await db.delete(sprints).where(eq(sprints.id, id));
   }
 }
 

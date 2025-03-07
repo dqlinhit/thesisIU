@@ -7,8 +7,6 @@ import express from 'express';
 
 export async function registerRoutes(app: Express): Promise<Server> {
   setupAuth(app);
-
-  // Add this line to ensure JSON responses
   app.use(express.json());
 
   app.get("/api/projects/:projectId/tasks", async (req, res) => {
@@ -160,14 +158,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     if (req.user.role !== "manager") return res.sendStatus(403);
 
-    const sprint = await storage.getSprint(Number(req.params.sprintId));
-    if (!sprint) return res.status(404).send("Sprint not found");
+    try {
+      const sprint = await storage.getSprint(Number(req.params.sprintId));
+      if (!sprint) return res.status(404).json({ error: "Sprint not found" });
 
-    const parsed = insertSprintSchema.partial().safeParse(req.body);
-    if (!parsed.success) return res.status(400).send(parsed.error.message);
+      const parsed = insertSprintSchema.partial().safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.message });
 
-    const updatedSprint = await storage.updateSprint(sprint.id, parsed.data);
-    res.json(updatedSprint);
+      const updatedSprint = await storage.updateSprint(sprint.id, parsed.data);
+      res.json(updatedSprint);
+    } catch (error) {
+      console.error('Error updating sprint:', error);
+      res.status(500).json({ error: "Failed to update sprint" });
+    }
+  });
+
+  app.delete("/api/projects/:projectId/sprints/:sprintId", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    if (req.user.role !== "manager") return res.sendStatus(403);
+
+    try {
+      const sprint = await storage.getSprint(Number(req.params.sprintId));
+      if (!sprint) return res.status(404).json({ error: "Sprint not found" });
+
+      // Move all tasks from this sprint back to backlog
+      const sprintTasks = await storage.getTasks(Number(req.params.projectId));
+      for (const task of sprintTasks) {
+        if (task.sprintId === sprint.id) {
+          await storage.updateTaskSprint(task.id, null);
+        }
+      }
+
+      await storage.deleteSprint(sprint.id);
+      res.json({ message: "Sprint deleted successfully" });
+    } catch (error) {
+      console.error('Error deleting sprint:', error);
+      res.status(500).json({ error: "Failed to delete sprint" });
+    }
   });
 
   const httpServer = createServer(app);

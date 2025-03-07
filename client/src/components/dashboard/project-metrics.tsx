@@ -43,12 +43,12 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
   });
 
   // Keep existing memoized values...
-  const activeSprint = useMemo(() => 
+  const activeSprint = useMemo(() =>
     sprints.find(sprint => sprint.status === "active"),
     [sprints]
   );
 
-  const sprintTasks = useMemo(() => 
+  const sprintTasks = useMemo(() =>
     tasks.filter(task => activeSprint && task.sprintId === activeSprint.id),
     [tasks, activeSprint]
   );
@@ -56,23 +56,15 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
   // Refactor velocity data calculation
   const velocityData: VelocityDataPoint[] = useMemo(() => {
     const sixMonthsAgo = subMonths(new Date(), 6);
-    const completedSprints = historicalSprints.filter(sprint => 
+    const completedSprints = historicalSprints.filter(sprint =>
       sprint.status === 'completed' && new Date(sprint.endDate) >= sixMonthsAgo
     );
-
-    console.log('Completed sprints:', completedSprints);
 
     const data = completedSprints.map(sprint => {
       const sprintTasks = tasks.filter(task => task.sprintId === sprint.id);
       const completedPoints = sprintTasks
         .filter(task => task.status === 'completed')
         .reduce((sum, task) => sum + task.storyPoints, 0);
-
-      console.log('Sprint velocity:', {
-        sprintName: sprint.name,
-        completedPoints,
-        taskCount: sprintTasks.length
-      });
 
       return {
         name: sprint.name,
@@ -96,7 +88,7 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
     };
   }, [sprintTasks]);
 
-  const taskDistributionData = useMemo(() => 
+  const taskDistributionData = useMemo(() =>
     developers.map(dev => {
       const assignedTasks = sprintTasks.filter(task => task.assigneeId === dev.id);
       return {
@@ -200,8 +192,7 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
   };
 
   return (
-    <div className="grid gap-6">
-      {/* Project Progress */}
+    <div className="space-y-6">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -240,185 +231,21 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
         </CardContent>
       </Card>
 
-      {/* Sprint Burndown Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <TrendingDown className="h-5 w-5" />
-            Sprint Burndown
-            {activeSprint && (
-              <Badge variant="outline" className="ml-2">
-                {activeSprint.name}
-              </Badge>
-            )}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {activeSprint ? (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Activity className="h-5 w-5" />
+              Team Velocity
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
             <div className="h-[300px]">
-              <ChartContainer config={chartConfig}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
-                    data={burndownData}
-                    margin={{ top: 20, right: 30, bottom: 20, left: 30 }}
-                  >
-                    <XAxis
-                      dataKey="date"
-                      tick={{ fill: 'var(--foreground)' }}
-                    />
-                    <YAxis
-                      tick={{ fill: 'var(--foreground)' }}
-                      label={{
-                        value: 'Remaining Story Points',
-                        angle: -90,
-                        position: 'insideLeft',
-                        fill: 'var(--foreground)',
-                      }}
-                    />
-                    <ChartTooltip content={<ChartTooltipContent />} />
-                    <ChartLegend content={<ChartLegendContent />} />
-                    <Line
-                      type="linear"
-                      dataKey="ideal"
-                      name="ideal"
-                      stroke="var(--color-ideal)"
-                      strokeDasharray="4 4"
-                    />
-                    <Line
-                      type="linear"
-                      dataKey="actual"
-                      name="actual"
-                      stroke="var(--color-actual)"
-                      strokeWidth={2}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </ChartContainer>
-            </div>
-          ) : (
-            <p className="text-muted-foreground text-center py-4">
-              No active sprint selected. Set a sprint as active to view burndown chart.
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Team Velocity Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Activity className="h-5 w-5" />
-            Team Velocity
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="h-[300px]">
-            {velocityData.length > 0 ? (
-              <ChartContainer config={chartConfig}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={velocityData}
-                    margin={{ top: 20, right: 30, bottom: 40, left: 30 }}
-                  >
-                    <XAxis
-                      dataKey="name"
-                      tick={{ fill: 'var(--foreground)' }}
-                      angle={-45}
-                      textAnchor="end"
-                      height={60}
-                    />
-                    <YAxis
-                      tick={{ fill: 'var(--foreground)' }}
-                      label={{
-                        value: 'Story Points Completed',
-                        angle: -90,
-                        position: 'insideLeft',
-                        fill: 'var(--foreground)',
-                      }}
-                    />
-                    <ChartTooltip content={<ChartTooltipContent />} />
-                    <Bar
-                      dataKey="velocity"
-                      fill="var(--color-velocity)"
-                      name="Story Points"
-                      radius={[4, 4, 0, 0]}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </ChartContainer>
-            ) : (
-              <div className="flex items-center justify-center h-full text-muted-foreground">
-                No completed sprints data available for velocity tracking
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Task Priority Distribution */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <List className="h-5 w-5" />
-            Task Priority Distribution
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="h-[300px]">
-            <ChartContainer config={chartConfig}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={priorityData}
-                  margin={{ top: 20, right: 30, bottom: 20, left: 30 }}
-                >
-                  <XAxis
-                    dataKey="name"
-                    tick={{ fill: 'var(--foreground)' }}
-                  />
-                  <YAxis
-                    tick={{ fill: 'var(--foreground)' }}
-                    label={{
-                      value: 'Number of Tasks',
-                      angle: -90,
-                      position: 'insideLeft',
-                      fill: 'var(--foreground)',
-                    }}
-                  />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <Bar
-                    dataKey="value"
-                    name={(entry) => entry.name.toLowerCase()}
-                    fill={(entry) => `var(--color-${entry.name.toLowerCase()})`}
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </ChartContainer>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Task Distribution by Assignee */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
-            Sprint Task Distribution
-            {activeSprint && (
-              <Badge variant="outline" className="ml-2">
-                {activeSprint.name}
-              </Badge>
-            )}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {activeSprint ? (
-            taskDistributionData.length > 0 ? (
-              <div className="h-[300px]">
+              {velocityData.length > 0 ? (
                 <ChartContainer config={chartConfig}>
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
-                      data={taskDistributionData}
+                      data={velocityData}
                       margin={{ top: 20, right: 30, bottom: 40, left: 30 }}
                     >
                       <XAxis
@@ -431,7 +258,101 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
                       <YAxis
                         tick={{ fill: 'var(--foreground)' }}
                         label={{
-                          value: 'Number of Tasks',
+                          value: 'Story Points Completed',
+                          angle: -90,
+                          position: 'insideLeft',
+                          fill: 'var(--foreground)',
+                        }}
+                      />
+                      <ChartTooltip content={<ChartTooltipContent />} />
+                      <Bar
+                        dataKey="velocity"
+                        fill="var(--color-velocity)"
+                        name="Story Points"
+                        radius={[4, 4, 0, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </ChartContainer>
+              ) : (
+                <div className="flex items-center justify-center h-full text-muted-foreground">
+                  No completed sprints data available for velocity tracking
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <List className="h-5 w-5" />
+              Task Priority Distribution
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[300px]">
+              <ChartContainer config={chartConfig}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={priorityData}
+                    margin={{ top: 20, right: 30, bottom: 20, left: 30 }}
+                  >
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fill: 'var(--foreground)' }}
+                    />
+                    <YAxis
+                      tick={{ fill: 'var(--foreground)' }}
+                      label={{
+                        value: 'Number of Tasks',
+                        angle: -90,
+                        position: 'insideLeft',
+                        fill: 'var(--foreground)',
+                      }}
+                    />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <Bar
+                      dataKey="value"
+                      name={(entry) => entry.name.toLowerCase()}
+                      fill={(entry) => `var(--color-${entry.name.toLowerCase()})`}
+                      radius={[4, 4, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </ChartContainer>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <TrendingDown className="h-5 w-5" />
+              Sprint Burndown
+              {activeSprint && (
+                <Badge variant="outline" className="ml-2">
+                  {activeSprint.name}
+                </Badge>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {activeSprint ? (
+              <div className="h-[300px]">
+                <ChartContainer config={chartConfig}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart
+                      data={burndownData}
+                      margin={{ top: 20, right: 30, bottom: 20, left: 30 }}
+                    >
+                      <XAxis
+                        dataKey="date"
+                        tick={{ fill: 'var(--foreground)' }}
+                      />
+                      <YAxis
+                        tick={{ fill: 'var(--foreground)' }}
+                        label={{
+                          value: 'Remaining Story Points',
                           angle: -90,
                           position: 'insideLeft',
                           fill: 'var(--foreground)',
@@ -439,40 +360,106 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
                       />
                       <ChartTooltip content={<ChartTooltipContent />} />
                       <ChartLegend content={<ChartLegendContent />} />
-                      <Bar
-                        dataKey="completed"
-                        stackId="stack"
-                        fill="var(--color-completed)"
-                        radius={[4, 4, 0, 0]}
+                      <Line
+                        type="linear"
+                        dataKey="ideal"
+                        name="ideal"
+                        stroke="var(--color-ideal)"
+                        strokeDasharray="4 4"
                       />
-                      <Bar
-                        dataKey="in_progress"
-                        stackId="stack"
-                        fill="var(--color-in_progress)"
-                        radius={[4, 4, 0, 0]}
+                      <Line
+                        type="linear"
+                        dataKey="actual"
+                        name="actual"
+                        stroke="var(--color-actual)"
+                        strokeWidth={2}
                       />
-                      <Bar
-                        dataKey="todo"
-                        stackId="stack"
-                        fill="var(--color-todo)"
-                        radius={[4, 4, 0, 0]}
-                      />
-                    </BarChart>
+                    </LineChart>
                   </ResponsiveContainer>
                 </ChartContainer>
               </div>
             ) : (
               <p className="text-muted-foreground text-center py-4">
-                No tasks assigned in the active sprint.
+                No active sprint selected. Set a sprint as active to view burndown chart.
               </p>
-            )
-          ) : (
-            <p className="text-muted-foreground text-center py-4">
-              No active sprint selected. Set a sprint as active to view task distribution.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5" />
+              Sprint Task Distribution
+              {activeSprint && (
+                <Badge variant="outline" className="ml-2">
+                  {activeSprint.name}
+                </Badge>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {activeSprint ? (
+              taskDistributionData.length > 0 ? (
+                <div className="h-[300px]">
+                  <ChartContainer config={chartConfig}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={taskDistributionData}
+                        margin={{ top: 20, right: 30, bottom: 40, left: 30 }}
+                      >
+                        <XAxis
+                          dataKey="name"
+                          tick={{ fill: 'var(--foreground)' }}
+                          angle={-45}
+                          textAnchor="end"
+                          height={60}
+                        />
+                        <YAxis
+                          tick={{ fill: 'var(--foreground)' }}
+                          label={{
+                            value: 'Number of Tasks',
+                            angle: -90,
+                            position: 'insideLeft',
+                            fill: 'var(--foreground)',
+                          }}
+                        />
+                        <ChartTooltip content={<ChartTooltipContent />} />
+                        <ChartLegend content={<ChartLegendContent />} />
+                        <Bar
+                          dataKey="completed"
+                          stackId="stack"
+                          fill="var(--color-completed)"
+                          radius={[4, 4, 0, 0]}
+                        />
+                        <Bar
+                          dataKey="in_progress"
+                          stackId="stack"
+                          fill="var(--color-in_progress)"
+                          radius={[4, 4, 0, 0]}
+                        />
+                        <Bar
+                          dataKey="todo"
+                          stackId="stack"
+                          fill="var(--color-todo)"
+                          radius={[4, 4, 0, 0]}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </ChartContainer>
+                </div>
+              ) : (
+                <p className="text-muted-foreground text-center py-4">
+                  No tasks assigned in the active sprint.
+                </p>
+              )
+            ) : (
+              <p className="text-muted-foreground text-center py-4">
+                No active sprint selected. Set a sprint as active to view task distribution.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

@@ -153,12 +153,6 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
     }
   };
 
-  const onSubmitWrapper = (e: React.FormEvent) => {
-    e.preventDefault();
-    console.log('Form submit event triggered');
-    form.handleSubmit(handleSubmit)(e);
-  };
-
   if (loadingDevelopers) {
     return <div>Loading project developers...</div>;
   }
@@ -171,7 +165,7 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
 
   return (
     <Form {...form}>
-      <form onSubmit={onSubmitWrapper} className="space-y-4">
+      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
         <FormField
           control={form.control}
           name="title"
@@ -294,10 +288,7 @@ export function TaskForm({ projectId, initialData, onSuccess }: TaskFormProps) {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Status</FormLabel>
-                <Select
-                  onValueChange={field.onChange}
-                  value={field.value}
-                >
+                <Select onValueChange={field.onChange} value={field.value}>
                   <FormControl>
                     <SelectTrigger>
                       <SelectValue placeholder="Select a status" />

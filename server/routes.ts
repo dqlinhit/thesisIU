@@ -146,6 +146,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(sprints);
   });
 
+  app.get("/api/projects/:projectId/sprints/historical", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    const sprints = await storage.getSprints(Number(req.params.projectId));
+    res.json(sprints);
+  });
+
   app.post("/api/projects/:projectId/sprints", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     if (req.user.role !== "manager") return res.sendStatus(403);

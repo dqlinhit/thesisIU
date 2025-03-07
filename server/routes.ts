@@ -104,14 +104,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch("/api/tasks/:taskId/status", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
-    const task = await storage.getTask(Number(req.params.taskId));
-    if (!task) return res.status(404).send("Task not found");
+    try {
+      const task = await storage.getTask(Number(req.params.taskId));
+      if (!task) return res.status(404).json({ error: "Task not found" });
 
-    const updatedTask = await storage.updateTaskStatus(
-      task.id,
-      req.body.status,
-    );
-    res.json(updatedTask);
+      const updatedTask = await storage.updateTask(task.id, {
+        status: req.body.status,
+        completedAt: req.body.completedAt ? new Date(req.body.completedAt) : null
+      });
+
+      res.json(updatedTask);
+    } catch (error) {
+      console.error('Error updating task status:', error);
+      res.status(500).json({ error: "Failed to update task status" });
+    }
   });
 
   app.patch("/api/tasks/:taskId/assign-sprint", async (req, res) => {

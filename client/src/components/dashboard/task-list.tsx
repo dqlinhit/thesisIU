@@ -13,12 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -217,6 +212,29 @@ interface DraggableTaskCardProps {
   sprint?: Sprint;
 }
 
+const updateTaskStatus = async (taskId: number, status: Task['status'], projectId: number) => {
+  try {
+    const response = await apiRequest(
+      'PATCH',
+      `/api/tasks/${taskId}/status`,
+      { 
+        status,
+        // Only set completedAt when marking as completed
+        completedAt: status === 'completed' ? new Date().toISOString() : null
+      }
+    );
+
+    if (!response.ok) throw new Error('Failed to update task status');
+
+    // Invalidate queries to refresh data
+    queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/tasks`] });
+    queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/sprints`] });
+    queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/sprints/historical`] });
+  } catch (error) {
+    console.error('Error updating task status:', error);
+  }
+};
+
 function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers, sprint }: DraggableTaskCardProps) {
   const { user } = useAuth();
   const [{ isDragging }, drag] = useDrag(() => ({
@@ -227,31 +245,6 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers, s
     }),
     canDrag: () => isDraggable && (!sprint?.locked),
   }));
-
-  const updateTaskStatus = async (status: Task['status']) => {
-    // Don't allow status updates if sprint is locked
-    if (sprint?.locked) return;
-
-    try {
-      const response = await apiRequest(
-        'PATCH',
-        `/api/tasks/${task.id}/status`,
-        { 
-          status,
-          completedAt: status === 'completed' ? new Date().toISOString() : null
-        }
-      );
-
-      if (!response.ok) throw new Error('Failed to update task status');
-
-      // Invalidate queries to refresh data
-      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/tasks`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/sprints`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/sprints/historical`] });
-    } catch (error) {
-      console.error('Error updating task status:', error);
-    }
-  };
 
   const moveToBacklog = async () => {
     if (sprint?.locked) return;
@@ -337,7 +330,7 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers, s
               <div className="flex flex-wrap items-center gap-2">
                 <Select
                   value={task.status}
-                  onValueChange={updateTaskStatus}
+                  onValueChange={(newStatus) => updateTaskStatus(task.id, newStatus as Task['status'], projectId)}
                   disabled={sprint?.locked}
                 >
                   <SelectTrigger className={`h-7 px-2 w-[130px] ${getStatusColor(task.status)}`}>

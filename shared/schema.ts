@@ -65,6 +65,38 @@ export const projectDevelopers = pgTable("project_developers", {
     .references(() => users.id),
 });
 
+// New tables for comments and notifications
+export const comments = pgTable("comments", {
+  id: serial("id").primaryKey(),
+  content: text("content").notNull(),
+  taskId: integer("task_id")
+    .notNull()
+    .references(() => tasks.id),
+  authorId: integer("author_id")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at"),
+});
+
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  type: text("type", { enum: ["mention", "task_update", "comment"] }).notNull(),
+  content: text("content").notNull(),
+  recipientId: integer("recipient_id")
+    .notNull()
+    .references(() => users.id),
+  senderId: integer("sender_id")
+    .notNull()
+    .references(() => users.id),
+  taskId: integer("task_id")
+    .references(() => tasks.id),
+  commentId: integer("comment_id")
+    .references(() => comments.id),
+  read: boolean("read").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // Relations
 export const projectRelations = relations(projects, ({ many, one }) => ({
   developers: many(projectDevelopers),
@@ -80,7 +112,8 @@ export const sprintRelations = relations(sprints, ({ many }) => ({
   tasks: many(tasks),
 }));
 
-export const taskRelations = relations(tasks, ({ one }) => ({
+// Update task relations to include comments
+export const taskRelations = relations(tasks, ({ one, many }) => ({
   sprint: one(sprints, {
     fields: [tasks.sprintId],
     references: [sprints.id],
@@ -89,11 +122,14 @@ export const taskRelations = relations(tasks, ({ one }) => ({
     fields: [tasks.projectId],
     references: [projects.id],
   }),
+  comments: many(comments),
 }));
 
-// Existing relations remain unchanged
+// Update user relations to include notifications
 export const userRelations = relations(users, ({ many }) => ({
   projects: many(projectDevelopers),
+  notifications: many(notifications, { relationName: "userNotifications" }),
+  sentNotifications: many(notifications, { relationName: "userSentNotifications" }),
 }));
 
 export const projectDeveloperRelations = relations(projectDevelopers, ({ one }) => ({
@@ -106,6 +142,38 @@ export const projectDeveloperRelations = relations(projectDevelopers, ({ one }) 
     references: [users.id],
   }),
 }));
+
+// Add relations for new tables
+export const commentRelations = relations(comments, ({ one }) => ({
+  task: one(tasks, {
+    fields: [comments.taskId],
+    references: [tasks.id],
+  }),
+  author: one(users, {
+    fields: [comments.authorId],
+    references: [users.id],
+  }),
+}));
+
+export const notificationRelations = relations(notifications, ({ one }) => ({
+  recipient: one(users, {
+    fields: [notifications.recipientId],
+    references: [users.id],
+  }),
+  sender: one(users, {
+    fields: [notifications.senderId],
+    references: [users.id],
+  }),
+  task: one(tasks, {
+    fields: [notifications.taskId],
+    references: [tasks.id],
+  }),
+  comment: one(comments, {
+    fields: [notifications.commentId],
+    references: [comments.id],
+  }),
+}));
+
 
 // Schemas
 export const insertSprintSchema = createInsertSchema(sprints).extend({
@@ -136,6 +204,16 @@ export const updateProjectSchema = insertProjectSchema.extend({
   developerIds: z.array(z.number()),
 });
 
+// Add schemas for new tables
+export const insertCommentSchema = createInsertSchema(comments).extend({
+  content: z.string().min(1, "Comment content is required"),
+});
+
+export const insertNotificationSchema = createInsertSchema(notifications).extend({
+  type: z.enum(["mention", "task_update", "comment"]),
+  content: z.string().min(1, "Notification content is required"),
+});
+
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -146,3 +224,9 @@ export type InsertSprint = z.infer<typeof insertSprintSchema>;
 export type InsertProject = z.infer<typeof insertProjectSchema>;
 export type UpdateProject = z.infer<typeof updateProjectSchema>;
 export type InsertTask = z.infer<typeof insertTaskSchema>;
+
+// Add types for new tables
+export type Comment = typeof comments.$inferSelect;
+export type InsertComment = z.infer<typeof insertCommentSchema>;
+export type Notification = typeof notifications.$inferSelect;
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;

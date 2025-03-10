@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, type UpdateProject, type Sprint, type InsertSprint, users, projects, tasks, projectDevelopers, sprints } from "@shared/schema";
+import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, type UpdateProject, type Sprint, type InsertSprint, type Comment, type InsertComment, type Notification, type InsertNotification, users, projects, tasks, projectDevelopers, sprints, comments, notifications } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or } from "drizzle-orm";
 import session from "express-session";
@@ -35,6 +35,15 @@ export interface IStorage {
   createSprint(sprint: InsertSprint): Promise<Sprint>;
   updateSprint(id: number, sprint: Partial<InsertSprint>): Promise<Sprint>;
   deleteSprint(id: number): Promise<void>;
+
+  // New methods for comments
+  createComment(comment: InsertComment): Promise<Comment>;
+  getTaskComments(taskId: number): Promise<Comment[]>;
+
+  // New methods for notifications
+  createNotification(notification: InsertNotification): Promise<Notification>;
+  getUserNotifications(userId: number): Promise<Notification[]>;
+  markNotificationAsRead(notificationId: number): Promise<Notification>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -164,7 +173,7 @@ export class DatabaseStorage implements IStorage {
       .update(tasks)
       .set({ 
         status,
-        completedAt: status === "completed" ? new Date().toISOString() : null 
+        completedAt: status === "completed" ? new Date() : null 
       })
       .where(eq(tasks.id, id))
       .returning();
@@ -217,6 +226,41 @@ export class DatabaseStorage implements IStorage {
 
   async deleteSprint(id: number): Promise<void> {
     await db.delete(sprints).where(eq(sprints.id, id));
+  }
+
+  async createComment(insertComment: InsertComment): Promise<Comment> {
+    const [comment] = await db.insert(comments).values(insertComment).returning();
+    return comment;
+  }
+
+  async getTaskComments(taskId: number): Promise<Comment[]> {
+    return db
+      .select()
+      .from(comments)
+      .where(eq(comments.taskId, taskId))
+      .orderBy(comments.createdAt);
+  }
+
+  async createNotification(insertNotification: InsertNotification): Promise<Notification> {
+    const [notification] = await db.insert(notifications).values(insertNotification).returning();
+    return notification;
+  }
+
+  async getUserNotifications(userId: number): Promise<Notification[]> {
+    return db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.recipientId, userId))
+      .orderBy(notifications.createdAt);
+  }
+
+  async markNotificationAsRead(notificationId: number): Promise<Notification> {
+    const [notification] = await db
+      .update(notifications)
+      .set({ read: true })
+      .where(eq(notifications.id, notificationId))
+      .returning();
+    return notification;
   }
 }
 

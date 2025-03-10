@@ -2,12 +2,116 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { setupAuth } from "./auth";
 import { storage } from "./storage";
-import { insertProjectSchema, insertTaskSchema, updateProjectSchema, insertSprintSchema } from "@shared/schema";
+import { insertProjectSchema, insertTaskSchema, updateProjectSchema, insertSprintSchema, insertCommentSchema, insertNotificationSchema } from "@shared/schema";
 import express from 'express';
+import { WebSocketServer, WebSocket } from "ws";
+
+interface WebSocketMessage {
+  type: 'comment' | 'notification';
+  data: any;
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   setupAuth(app);
   app.use(express.json());
+
+  // Create HTTP server
+  const httpServer = createServer(app);
+
+  // Setup WebSocket server
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+
+  // Store connected clients
+  const clients = new Set<WebSocket>();
+
+  wss.on('connection', (socket: WebSocket) => {
+    clients.add(socket);
+
+    socket.on('message', async (message: string) => {
+      try {
+        const data: WebSocketMessage = JSON.parse(message.toString());
+
+        // Broadcast to all connected clients
+        clients.forEach(client => {
+          if (client.readyState === WebSocket.OPEN) {
+            client.send(JSON.stringify(data));
+          }
+        });
+      } catch (error) {
+        console.error('WebSocket message error:', error);
+      }
+    });
+
+    socket.on('close', () => {
+      clients.delete(socket);
+    });
+  });
+
+  // Add comment endpoints
+  app.post("/api/tasks/:taskId/comments", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const parsed = insertCommentSchema.safeParse({
+        ...req.body,
+        taskId: Number(req.params.taskId),
+        authorId: req.user.id
+      });
+
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.message });
+
+      const task = await storage.getTask(parsed.data.taskId);
+      if (!task) return res.status(404).json({ error: "Task not found" });
+
+      // Broadcast comment to all connected clients
+      const message: WebSocketMessage = {
+        type: 'comment',
+        data: parsed.data
+      };
+
+      clients.forEach(client => {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(JSON.stringify(message));
+        }
+      });
+
+      res.status(201).json(parsed.data);
+    } catch (error) {
+      console.error('Error creating comment:', error);
+      res.status(500).json({ error: "Failed to create comment" });
+    }
+  });
+
+  // Add notification endpoints
+  app.post("/api/notifications", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const parsed = insertNotificationSchema.safeParse({
+        ...req.body,
+        senderId: req.user.id
+      });
+
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.message });
+
+      // Broadcast notification to all connected clients
+      const message: WebSocketMessage = {
+        type: 'notification',
+        data: parsed.data
+      };
+
+      clients.forEach(client => {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(JSON.stringify(message));
+        }
+      });
+
+      res.status(201).json(parsed.data);
+    } catch (error) {
+      console.error('Error creating notification:', error);
+      res.status(500).json({ error: "Failed to create notification" });
+    }
+  });
 
   app.get("/api/projects/:projectId/tasks", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
@@ -236,6 +340,5 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  const httpServer = createServer(app);
   return httpServer;
 }

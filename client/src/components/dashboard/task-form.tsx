@@ -1,9 +1,3 @@
-
-import { z } from "zod";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
-import { DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -15,9 +9,16 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Task, User } from "@shared/schema";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { insertTaskSchema, type Task, type User } from "@shared/schema";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { Loader2, ArrowUpCircle, ArrowRightCircle, ArrowDownCircle } from "lucide-react";
+import { DialogClose } from "@radix-ui/react-dialog";
+import { z } from "zod";
+import { format } from "date-fns";
 import {
   Select,
   SelectContent,
@@ -32,17 +33,13 @@ import {
 } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
-import { format } from "date-fns";
-import { CalendarIcon, ArrowUpCircle, ArrowRightCircle, ArrowDownCircle } from "lucide-react";
-import { DialogClose } from "@radix-ui/react-dialog";
-import { useEffect } from "react";
 
 const formSchema = z.object({
   title: z.string().min(1, "Title is required"),
   description: z.string().min(1, "Description is required"),
   assigneeId: z.coerce.number().min(1, "Assignee is required"),
   storyPoints: z.coerce.number().min(1, "Story points are required"),
-  status: z.enum(["todo", "in_progress", "completed"]).optional(),
+  status: z.enum(["todo", "in_progress", "completed"]).default("todo"),
   dueDate: z.date().nullable().optional(),
   priority: z.enum(["low", "medium", "high"]).default("medium"),
 });
@@ -52,33 +49,24 @@ type FormValues = z.infer<typeof formSchema>;
 interface TaskFormProps {
   projectId: number;
   initialData?: Task;
-  onClose?: () => void;
   onSuccess?: () => void;
   developers?: User[];
 }
 
-export function TaskForm({
-  projectId,
-  initialData,
-  onClose,
-  onSuccess,
-  developers = [],
-}: TaskFormProps) {
+export function TaskForm({ projectId, initialData, onSuccess, developers = [] }: TaskFormProps) {
   const { toast } = useToast();
   const isEditMode = !!initialData;
-
-  console.log('Initializing form with values:', { projectId, initialData, isEditMode });
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      title: initialData?.title || "",
-      description: initialData?.description || "",
-      assigneeId: initialData?.assigneeId,
-      storyPoints: initialData?.storyPoints || 1,
-      status: initialData?.status || "todo",
+      title: initialData?.title ?? "",
+      description: initialData?.description ?? "",
+      assigneeId: initialData?.assigneeId ?? (developers[0]?.id || undefined),
+      storyPoints: initialData?.storyPoints ?? 1,
+      status: initialData?.status ?? "todo",
       dueDate: initialData?.dueDate ? new Date(initialData.dueDate) : null,
-      priority: initialData?.priority || "medium",
+      priority: initialData?.priority ?? "medium",
     },
   });
 
@@ -89,11 +77,14 @@ export function TaskForm({
         const res = await apiRequest(
           "POST",
           `/api/projects/${projectId}/tasks`,
-          data
+          {
+            ...data,
+            projectId,
+          }
         );
         if (!res.ok) {
           const error = await res.json();
-          throw new Error(error.message || 'Failed to create task');
+          throw new Error(error.error || 'Failed to create task');
         }
         const result = await res.json();
         console.log('Create task API response:', result);
@@ -116,7 +107,7 @@ export function TaskForm({
         );
         if (!res.ok) {
           const error = await res.json();
-          throw new Error(error.message || 'Failed to update task');
+          throw new Error(error.error || 'Failed to update task');
         }
         const result = await res.json();
         console.log('Update task API response:', result);
@@ -128,30 +119,31 @@ export function TaskForm({
     },
   });
 
-  const onSubmit = async (data: FormValues) => {
-    console.log('Form submitting with data:', data);
+  const onSubmit = async (values: FormValues) => {
+    console.log('Form submitted with values:', values);
     try {
       if (isEditMode) {
-        await updateTask.mutateAsync(data);
-        toast({
-          title: "Task updated",
-          description: "Task has been updated successfully",
-        });
+        await updateTask.mutateAsync(values);
       } else {
-        await createTask.mutateAsync(data);
-        toast({
-          title: "Task created",
-          description: "Task has been created successfully",
-        });
+        await createTask.mutateAsync(values);
       }
+
       queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/tasks`] });
-      if (onSuccess) onSuccess();
-      if (onClose) onClose();
+      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/sprints`] });
+
+      toast({
+        title: "Success",
+        description: `Task ${isEditMode ? 'updated' : 'created'} successfully`,
+      });
+
+      if (onSuccess) {
+        onSuccess();
+      }
     } catch (error) {
       console.error('Form submission error:', error);
       toast({
         title: "Error",
-        description: "Failed to save task",
+        description: error instanceof Error ? error.message : 'An error occurred',
         variant: "destructive",
       });
     }
@@ -167,7 +159,7 @@ export function TaskForm({
             <FormItem>
               <FormLabel>Title</FormLabel>
               <FormControl>
-                <Input placeholder="Task title" {...field} />
+                <Input placeholder="Enter task title" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -181,7 +173,10 @@ export function TaskForm({
             <FormItem>
               <FormLabel>Description</FormLabel>
               <FormControl>
-                <Textarea placeholder="Task description" {...field} />
+                <Textarea
+                  placeholder="Enter task description"
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -204,7 +199,7 @@ export function TaskForm({
                   <SelectContent>
                     {developers.map((developer) => (
                       <SelectItem key={developer.id} value={developer.id.toString()}>
-                        {developer.username}
+                        {developer.username} ({developer.role})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -214,22 +209,6 @@ export function TaskForm({
             )}
           />
 
-          <FormField
-            control={form.control}
-            name="storyPoints"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Story Points</FormLabel>
-                <FormControl>
-                  <Input type="number" min={1} {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FormField
             control={form.control}
             name="priority"
@@ -267,41 +246,46 @@ export function TaskForm({
               </FormItem>
             )}
           />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <FormField
+            control={form.control}
+            name="storyPoints"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Story Points</FormLabel>
+                <FormControl>
+                  <Input
+                    type="number"
+                    min={1}
+                    {...field}
+                    onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
           <FormField
             control={form.control}
-            name="dueDate"
+            name="status"
             render={({ field }) => (
-              <FormItem className="flex flex-col">
-                <FormLabel>Due Date (Optional)</FormLabel>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <FormControl>
-                      <Button
-                        variant="outline"
-                        className={cn(
-                          "pl-3 text-left font-normal",
-                          !field.value && "text-muted-foreground"
-                        )}
-                      >
-                        {field.value ? (
-                          format(field.value, "PPP")
-                        ) : (
-                          <span>Pick a date</span>
-                        )}
-                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                      </Button>
-                    </FormControl>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={field.value || undefined}
-                      onSelect={field.onChange}
-                      initialFocus
-                    />
-                  </PopoverContent>
-                </Popover>
+              <FormItem>
+                <FormLabel>Status</FormLabel>
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select status" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="todo">To Do</SelectItem>
+                    <SelectItem value="in_progress">In Progress</SelectItem>
+                    <SelectItem value="completed">Completed</SelectItem>
+                  </SelectContent>
+                </Select>
                 <FormMessage />
               </FormItem>
             )}
@@ -310,37 +294,62 @@ export function TaskForm({
 
         <FormField
           control={form.control}
-          name="status"
+          name="dueDate"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Status</FormLabel>
-              <Select onValueChange={field.onChange} value={field.value}>
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select status" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="todo">To Do</SelectItem>
-                  <SelectItem value="in_progress">In Progress</SelectItem>
-                  <SelectItem value="completed">Completed</SelectItem>
-                </SelectContent>
-              </Select>
+              <FormLabel>Due Date (Optional)</FormLabel>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <FormControl>
+                    <Button
+                      variant="outline"
+                      className={cn(
+                        "w-full pl-3 text-left font-normal",
+                        !field.value && "text-muted-foreground"
+                      )}
+                    >
+                      {field.value ? (
+                        format(field.value, "PPP")
+                      ) : (
+                        <span>Pick a date</span>
+                      )}
+                      <Loader2 className="ml-auto h-4 w-4 opacity-50" />
+                    </Button>
+                  </FormControl>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={field.value || undefined}
+                    onSelect={field.onChange}
+                    disabled={(date) =>
+                      date < new Date(new Date().setHours(0, 0, 0, 0))
+                    }
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
               <FormMessage />
             </FormItem>
           )}
         />
 
-        <DialogFooter className="flex justify-end gap-4 mt-4">
+        <div className="flex justify-end gap-4">
           <DialogClose asChild>
             <Button variant="outline" type="button">
               Cancel
             </Button>
           </DialogClose>
-          <Button type="submit" disabled={createTask.isPending || updateTask.isPending}>
-            {isEditMode ? "Update Task" : "Create Task"}
+          <Button 
+            type="submit"
+            disabled={createTask.isPending || updateTask.isPending}
+          >
+            {(createTask.isPending || updateTask.isPending) && (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            )}
+            {isEditMode ? 'Update' : 'Create'} Task
           </Button>
-        </DialogFooter>
+        </div>
       </form>
     </Form>
   );

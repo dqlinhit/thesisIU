@@ -191,6 +191,7 @@ export function TaskList({ projectId, sprintId, droppable = true, sprint, person
             <TaskForm
               projectId={projectId}
               initialData={selectedTask}
+              developers={developers}
               onSuccess={() => {
                 setIsEditDialogOpen(false);
                 setSelectedTask(null);

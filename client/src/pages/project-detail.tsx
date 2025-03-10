@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { LogOut, Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { type Project } from "@shared/schema";
+import { type Project, type User } from "@shared/schema";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useParams, useLocation } from "wouter";
 import ProjectSwitcher from "@/components/dashboard/project-switcher";
@@ -39,6 +39,11 @@ export default function ProjectDetail() {
 
   const { data: project, isLoading, error } = useQuery<Project>({
     queryKey: [`/api/projects/${projectId}`],
+  });
+
+  // Fetch developers list
+  const { data: developers } = useQuery<User[]>({
+    queryKey: [`/api/projects/${projectId}/developers`],
   });
 
   if (isLoading) {
@@ -151,7 +156,7 @@ export default function ProjectDetail() {
                                 <DialogHeader>
                                   <DialogTitle>Create New Task</DialogTitle>
                                 </DialogHeader>
-                                <TaskForm projectId={projectId} />
+                                <TaskForm projectId={projectId} developers={developers} />
                               </DialogContent>
                             </Dialog>
                             <Dialog>

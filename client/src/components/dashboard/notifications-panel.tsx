@@ -32,6 +32,7 @@ export function NotificationsPanel() {
       try {
         const message = JSON.parse(event.data);
         if (message.type === 'notification' && message.data.recipientId === user?.id) {
+          console.log('Received notification:', message.data);
           // Invalidate notifications query to refresh the list
           queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
         }
@@ -54,16 +55,14 @@ export function NotificationsPanel() {
   }, [user?.id]);
 
   // Fetch notifications
-  const { data: notifications } = useQuery<Notification[]>({
+  const { data: notifications = [] } = useQuery<Notification[]>({
     queryKey: ["/api/notifications"],
   });
 
   // Update unread count
   useEffect(() => {
-    if (notifications) {
-      const count = notifications.filter(n => !n.read).length;
-      setUnreadCount(count);
-    }
+    const count = notifications.filter(n => !n.read).length;
+    setUnreadCount(count);
   }, [notifications]);
 
   const markAsRead = async (notificationId: number) => {
@@ -103,7 +102,7 @@ export function NotificationsPanel() {
       <PopoverContent className="w-80">
         <h4 className="font-medium mb-4">Notifications</h4>
         <ScrollArea className="h-[300px]">
-          {notifications?.length ? (
+          {notifications.length ? (
             <div className="space-y-4">
               {notifications.map((notification) => (
                 <div

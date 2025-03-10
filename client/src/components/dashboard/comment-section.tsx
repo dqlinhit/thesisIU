@@ -47,6 +47,7 @@ export function CommentSection({ taskId }: CommentSectionProps) {
       try {
         const message = JSON.parse(event.data);
         if (message.type === 'comment' && message.data.taskId === taskId) {
+          console.log('Received comment update:', message.data);
           // Invalidate comments query to refresh the list
           queryClient.invalidateQueries({ queryKey: [`/api/tasks/${taskId}/comments`] });
         }
@@ -69,8 +70,11 @@ export function CommentSection({ taskId }: CommentSectionProps) {
   }, [taskId]);
 
   // Get comments and their authors
-  const { data: comments, isLoading } = useQuery<(Comment & { author?: User })[]>({
+  const { data: comments = [], isLoading } = useQuery<(Comment & { author?: User })[]>({
     queryKey: [`/api/tasks/${taskId}/comments`],
+    onError: (error) => {
+      console.error('Error fetching comments:', error);
+    }
   });
 
   const form = useForm<FormValues>({
@@ -82,16 +86,24 @@ export function CommentSection({ taskId }: CommentSectionProps) {
 
   const createComment = useMutation({
     mutationFn: async (data: FormValues) => {
-      const res = await apiRequest(
-        "POST",
-        `/api/tasks/${taskId}/comments`,
-        data
-      );
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.error || "Failed to create comment");
+      console.log('Creating comment with data:', data);
+      try {
+        const res = await apiRequest(
+          "POST",
+          `/api/tasks/${taskId}/comments`,
+          data
+        );
+        if (!res.ok) {
+          const error = await res.json();
+          throw new Error(error.error || "Failed to create comment");
+        }
+        const result = await res.json();
+        console.log('Create comment API response:', result);
+        return result;
+      } catch (error) {
+        console.error('Create comment API error:', error);
+        throw error;
       }
-      return res.json();
     },
     onSuccess: () => {
       form.reset();
@@ -114,7 +126,7 @@ export function CommentSection({ taskId }: CommentSectionProps) {
   return (
     <div className="space-y-4">
       <div className="space-y-4">
-        {comments?.map((comment) => (
+        {comments.map((comment) => (
           <div key={comment.id} className="flex gap-3">
             <Avatar className="h-8 w-8">
               <AvatarFallback>

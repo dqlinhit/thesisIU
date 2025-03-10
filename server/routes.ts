@@ -24,7 +24,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create HTTP server
   const httpServer = createServer(app);
 
-  // Setup WebSocket server with simplified authentication
+  // Setup WebSocket server
   const wss = new WebSocketServer({ 
     server: httpServer, 
     path: '/ws'
@@ -82,7 +82,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Update the task status endpoint to create notifications
+  // Update the task status endpoint to include more notification context
   app.patch("/api/tasks/:taskId/status", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
@@ -97,6 +97,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Create notification for task assignee
       if (task.assigneeId && task.assigneeId !== req.user.id) {
+        const sender = await storage.getUser(req.user.id);
+        if (!sender) {
+          console.error('Sender not found:', req.user.id);
+          return res.status(500).json({ error: "Failed to get sender details" });
+        }
+
         const notification = await storage.createNotification({
           type: "task_update",
           content: `${req.body.status}`,
@@ -107,11 +113,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           read: false,
         });
 
-        // Broadcast notification
+        // Broadcast notification with additional context
         const message: WebSocketMessage = {
           type: 'notification',
-          data: notification
+          data: {
+            ...notification,
+            task: updatedTask,
+            sender: {
+              id: sender.id,
+              username: sender.username
+            }
+          }
         };
+
+        console.log('Broadcasting task status update notification:', message);
 
         clients.forEach((_, clientSocket) => {
           if (clientSocket.readyState === WebSocket.OPEN) {
@@ -127,106 +142,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Update comment creation to handle mentions
-  app.post("/api/tasks/:taskId/comments", async (req, res) => {
+  // Add GET endpoint for task comments - this was accidentally removed
+  app.get("/api/tasks/:taskId/comments", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const parsed = insertCommentSchema.safeParse({
-        ...req.body,
-        taskId: Number(req.params.taskId),
-        authorId: req.user.id
-      });
-
-      if (!parsed.success) return res.status(400).json({ error: parsed.error.message });
-
-      const task = await storage.getTask(parsed.data.taskId);
+      const taskId = Number(req.params.taskId);
+      const task = await storage.getTask(taskId);
       if (!task) return res.status(404).json({ error: "Task not found" });
 
-      // Create the comment
-      const comment = await storage.createComment(parsed.data);
+      const comments = await storage.getTaskComments(taskId);
 
-      // Get author details
-      const author = await storage.getUser(comment.authorId);
-      const commentWithAuthor = { ...comment, author };
+      // Get author details for each comment
+      const commentsWithAuthors = await Promise.all(
+        comments.map(async (comment) => {
+          const author = await storage.getUser(comment.authorId);
+          return { ...comment, author };
+        })
+      );
 
-      // Handle mentions
-      const mentions = extractMentions(comment.content);
-      if (mentions.length) {
-        const users = await storage.getDevelopers();
-        const mentionedUsers = users.filter(user => 
-          mentions.includes(user.username) && user.id !== req.user.id
-        );
-
-        // Create notifications for mentioned users
-        for (const user of mentionedUsers) {
-          const notification = await storage.createNotification({
-            type: "mention",
-            content: comment.content,
-            recipientId: user.id,
-            senderId: req.user.id,
-            taskId: task.id,
-            commentId: comment.id,
-            read: false,
-          });
-
-          // Broadcast notification
-          const notificationMessage: WebSocketMessage = {
-            type: 'notification',
-            data: notification
-          };
-
-          clients.forEach((_, clientSocket) => {
-            if (clientSocket.readyState === WebSocket.OPEN) {
-              clientSocket.send(JSON.stringify(notificationMessage));
-            }
-          });
-        }
-      }
-
-      // Notify task assignee about the comment if different from comment author
-      if (task.assigneeId && task.assigneeId !== req.user.id) {
-        const notification = await storage.createNotification({
-          type: "comment",
-          content: comment.content,
-          recipientId: task.assigneeId,
-          senderId: req.user.id,
-          taskId: task.id,
-          commentId: comment.id,
-          read: false,
-        });
-
-        // Broadcast notification
-        const notificationMessage: WebSocketMessage = {
-          type: 'notification',
-          data: notification
-        };
-
-        clients.forEach((_, clientSocket) => {
-          if (clientSocket.readyState === WebSocket.OPEN) {
-            clientSocket.send(JSON.stringify(notificationMessage));
-          }
-        });
-      }
-
-      // Broadcast comment
-      const commentMessage: WebSocketMessage = {
-        type: 'comment',
-        data: commentWithAuthor
-      };
-
-      clients.forEach((_, clientSocket) => {
-        if (clientSocket.readyState === WebSocket.OPEN) {
-          clientSocket.send(JSON.stringify(commentMessage));
-        }
-      });
-
-      res.status(201).json(commentWithAuthor);
+      res.json(commentsWithAuthors);
     } catch (error) {
-      console.error('Error creating comment:', error);
-      res.status(500).json({ error: "Failed to create comment" });
+      console.error('Error fetching comments:', error);
+      res.status(500).json({ error: "Failed to fetch comments" });
     }
   });
+
   app.get("/api/projects/:projectId/tasks", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     const tasks = await storage.getTasks(Number(req.params.projectId));
@@ -345,7 +286,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ error: "Failed to update task" });
     }
   });
-
 
   app.patch("/api/tasks/:taskId/assign-sprint", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);

@@ -104,7 +104,7 @@ export function NotificationsPanel() {
         <ScrollArea className="h-[300px]">
           {notifications.length ? (
             <div className="space-y-4">
-              {notifications.map((notification) => (
+              {[...notifications].reverse().map((notification) => (
                 <div
                   key={notification.id}
                   className={`p-3 text-sm rounded-lg ${

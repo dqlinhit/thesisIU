@@ -22,6 +22,13 @@ import { TaskForm } from "./task-form";
 import { format, parseISO, isValid } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { CommentSection } from "./comment-section";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { MessageSquare } from "lucide-react";
 
 interface Sprint {
   id: number;
@@ -246,6 +253,7 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers, s
     }),
     canDrag: () => isDraggable && (!sprint?.locked),
   }));
+  const [isCommentsOpen, setIsCommentsOpen] = useState(false);
 
   const moveToBacklog = async () => {
     if (sprint?.locked) return;
@@ -406,6 +414,21 @@ function DraggableTaskCard({ task, projectId, isDraggable, onEdit, developers, s
                   </span>
                 </div>
               </div>
+
+              {/* Add Comments Section */}
+              <Collapsible open={isCommentsOpen} onOpenChange={setIsCommentsOpen}>
+                <div className="flex items-center justify-end mt-4">
+                  <CollapsibleTrigger asChild>
+                    <Button variant="ghost" size="sm">
+                      <MessageSquare className="h-4 w-4 mr-2" />
+                      Comments
+                    </Button>
+                  </CollapsibleTrigger>
+                </div>
+                <CollapsibleContent className="mt-4">
+                  <CommentSection taskId={task.id} />
+                </CollapsibleContent>
+              </Collapsible>
             </div>
           </div>
         </CardContent>

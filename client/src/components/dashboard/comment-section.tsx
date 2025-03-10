@@ -1,0 +1,158 @@
+import { useState, useEffect } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormMessage,
+} from "@/components/ui/form";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { format } from "date-fns";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { Comment } from "@shared/schema";
+import { useAuth } from "@/hooks/use-auth";
+import { Loader2 } from "lucide-react";
+
+const commentSchema = z.object({
+  content: z.string().min(1, "Comment cannot be empty"),
+});
+
+type FormValues = z.infer<typeof commentSchema>;
+
+interface CommentSectionProps {
+  taskId: number;
+}
+
+export function CommentSection({ taskId }: CommentSectionProps) {
+  const { user } = useAuth();
+  const [socket, setSocket] = useState<WebSocket | null>(null);
+
+  // Set up WebSocket connection
+  useEffect(() => {
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    const ws = new WebSocket(wsUrl);
+
+    ws.onopen = () => {
+      console.log("Connected to WebSocket server");
+    };
+
+    ws.onmessage = (event) => {
+      const message = JSON.parse(event.data);
+      if (message.type === 'comment' && message.data.taskId === taskId) {
+        // Invalidate comments query to refresh the list
+        queryClient.invalidateQueries({ queryKey: [`/api/tasks/${taskId}/comments`] });
+      }
+    };
+
+    setSocket(socket);
+
+    return () => {
+      ws.close();
+    };
+  }, [taskId]);
+
+  const { data: comments, isLoading } = useQuery<Comment[]>({
+    queryKey: [`/api/tasks/${taskId}/comments`],
+  });
+
+  const form = useForm<FormValues>({
+    resolver: zodResolver(commentSchema),
+    defaultValues: {
+      content: "",
+    },
+  });
+
+  const createComment = useMutation({
+    mutationFn: async (data: FormValues) => {
+      const res = await apiRequest(
+        "POST",
+        `/api/tasks/${taskId}/comments`,
+        data
+      );
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "Failed to create comment");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      form.reset();
+      queryClient.invalidateQueries({ queryKey: [`/api/tasks/${taskId}/comments`] });
+    },
+  });
+
+  const onSubmit = (values: FormValues) => {
+    createComment.mutate(values);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex justify-center py-4">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="space-y-4">
+        {comments?.map((comment) => (
+          <div key={comment.id} className="flex gap-3">
+            <Avatar className="h-8 w-8">
+              <AvatarFallback>
+                {comment.authorName?.[0]?.toUpperCase() || "U"}
+              </AvatarFallback>
+            </Avatar>
+            <div className="flex-1">
+              <div className="flex items-center gap-2">
+                <span className="font-medium">{comment.authorName}</span>
+                <span className="text-sm text-muted-foreground">
+                  {format(new Date(comment.createdAt), "MMM d, yyyy 'at' h:mm a")}
+                </span>
+              </div>
+              <p className="mt-1 text-sm">{comment.content}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <FormField
+            control={form.control}
+            name="content"
+            render={({ field }) => (
+              <FormItem>
+                <FormControl>
+                  <Textarea
+                    placeholder="Write a comment..."
+                    className="min-h-[80px]"
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={createComment.isPending}
+          >
+            {createComment.isPending && (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            )}
+            Post Comment
+          </Button>
+        </form>
+      </Form>
+    </div>
+  );
+}

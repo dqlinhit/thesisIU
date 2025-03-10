@@ -122,6 +122,14 @@ export const insertTaskSchema = createInsertSchema(tasks).extend({
   dueDate: z.string().nullable().transform(str => str ? new Date(str) : null),
   priority: z.enum(["low", "medium", "high"]).default("medium"),
   completedAt: z.string().nullable().transform(str => str ? new Date(str) : null),
+  // Ensure all required fields are properly typed
+  title: z.string().min(1, "Title is required"),
+  description: z.string().min(1, "Description is required"),
+  assigneeId: z.number().min(1, "Assignee is required"),
+  storyPoints: z.number().min(1, "Story points are required"),
+  status: z.enum(["todo", "in_progress", "completed"]).default("todo"),
+  projectId: z.number(),
+  sprintId: z.number().nullable().optional(),
 });
 
 export const updateProjectSchema = insertProjectSchema.extend({

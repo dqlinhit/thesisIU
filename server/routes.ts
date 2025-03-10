@@ -74,11 +74,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (req.user.role !== "manager") return res.sendStatus(403);
 
     try {
-      const parsed = insertTaskSchema.safeParse({
+      console.log('Create task request body:', req.body);
+
+      const taskData = {
         ...req.body,
         projectId: Number(req.params.projectId),
-      });
-      if (!parsed.success) return res.status(400).json({ error: parsed.error.message });
+        // Ensure numerical fields are properly typed
+        assigneeId: Number(req.body.assigneeId),
+        storyPoints: Number(req.body.storyPoints),
+        // Handle optional fields
+        sprintId: req.body.sprintId ? Number(req.body.sprintId) : null,
+        dueDate: req.body.dueDate || null,
+        completedAt: null
+      };
+
+      console.log('Parsed task data:', taskData);
+
+      const parsed = insertTaskSchema.safeParse(taskData);
+
+      if (!parsed.success) {
+        console.error('Task validation error:', parsed.error);
+        return res.status(400).json({ error: parsed.error.message });
+      }
 
       const task = await storage.createTask(parsed.data);
       res.status(201).json(task);

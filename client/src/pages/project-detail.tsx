@@ -23,6 +23,7 @@ import { TaskForm } from "@/components/dashboard/task-form";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ProjectMetrics } from "@/components/dashboard/project-metrics";
 import { Separator } from "@/components/ui/separator";
+import { NotificationsPanel } from "@/components/dashboard/notifications-panel";
 
 export default function ProjectDetail() {
   const { user, logoutMutation } = useAuth();
@@ -76,15 +77,18 @@ export default function ProjectDetail() {
               Logged in as {user?.username} ({user?.role})
             </span>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => logoutMutation.mutate()}
-            disabled={logoutMutation.isPending}
-          >
-            <LogOut className="h-4 w-4 mr-2" />
-            Logout
-          </Button>
+          <div className="flex items-center gap-2">
+            <NotificationsPanel />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => logoutMutation.mutate()}
+              disabled={logoutMutation.isPending}
+            >
+              <LogOut className="h-4 w-4 mr-2" />
+              Logout
+            </Button>
+          </div>
         </div>
       </header>
 

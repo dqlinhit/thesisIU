@@ -11,6 +11,12 @@ interface WebSocketMessage {
   data: any;
 }
 
+function extractMentions(content: string): string[] {
+  const mentionRegex = /@(\w+)/g;
+  const matches = content.match(mentionRegex);
+  return matches ? matches.map(match => match.slice(1)) : [];
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   setupAuth(app);
   app.use(express.json());
@@ -50,33 +56,78 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
-  // Add GET endpoint for task comments
-  app.get("/api/tasks/:taskId/comments", async (req, res) => {
+  // Add GET endpoint for notifications
+  app.get("/api/notifications", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
     try {
-      const taskId = Number(req.params.taskId);
-      const task = await storage.getTask(taskId);
-      if (!task) return res.status(404).json({ error: "Task not found" });
-
-      const comments = await storage.getTaskComments(taskId);
-
-      // Get author details for each comment
-      const commentsWithAuthors = await Promise.all(
-        comments.map(async (comment) => {
-          const author = await storage.getUser(comment.authorId);
-          return { ...comment, author };
-        })
-      );
-
-      res.json(commentsWithAuthors);
+      const notifications = await storage.getUserNotifications(req.user.id);
+      res.json(notifications);
     } catch (error) {
-      console.error('Error fetching comments:', error);
-      res.status(500).json({ error: "Failed to fetch comments" });
+      console.error('Error fetching notifications:', error);
+      res.status(500).json({ error: "Failed to fetch notifications" });
     }
   });
 
-  // Update POST endpoint for creating comments
+  // Add endpoint to mark notification as read
+  app.patch("/api/notifications/:notificationId/read", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const notification = await storage.markNotificationAsRead(Number(req.params.notificationId));
+      res.json(notification);
+    } catch (error) {
+      console.error('Error marking notification as read:', error);
+      res.status(500).json({ error: "Failed to mark notification as read" });
+    }
+  });
+
+  // Update the task status endpoint to create notifications
+  app.patch("/api/tasks/:taskId/status", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const task = await storage.getTask(Number(req.params.taskId));
+      if (!task) return res.status(404).json({ error: "Task not found" });
+
+      const updatedTask = await storage.updateTask(task.id, {
+        status: req.body.status,
+        completedAt: req.body.completedAt ? new Date(req.body.completedAt) : null
+      });
+
+      // Create notification for task assignee
+      if (task.assigneeId && task.assigneeId !== req.user.id) {
+        const notification = await storage.createNotification({
+          type: "task_update",
+          content: `${req.body.status}`,
+          recipientId: task.assigneeId,
+          senderId: req.user.id,
+          taskId: task.id,
+          commentId: null,
+          read: false,
+        });
+
+        // Broadcast notification
+        const message: WebSocketMessage = {
+          type: 'notification',
+          data: notification
+        };
+
+        clients.forEach((_, clientSocket) => {
+          if (clientSocket.readyState === WebSocket.OPEN) {
+            clientSocket.send(JSON.stringify(message));
+          }
+        });
+      }
+
+      res.json(updatedTask);
+    } catch (error) {
+      console.error('Error updating task status:', error);
+      res.status(500).json({ error: "Failed to update task status" });
+    }
+  });
+
+  // Update comment creation to handle mentions
   app.post("/api/tasks/:taskId/comments", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
@@ -92,22 +143,81 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const task = await storage.getTask(parsed.data.taskId);
       if (!task) return res.status(404).json({ error: "Task not found" });
 
-      // Create the comment in the database
+      // Create the comment
       const comment = await storage.createComment(parsed.data);
 
       // Get author details
       const author = await storage.getUser(comment.authorId);
       const commentWithAuthor = { ...comment, author };
 
-      // Broadcast comment to all connected clients
-      const message: WebSocketMessage = {
+      // Handle mentions
+      const mentions = extractMentions(comment.content);
+      if (mentions.length) {
+        const users = await storage.getDevelopers();
+        const mentionedUsers = users.filter(user => 
+          mentions.includes(user.username) && user.id !== req.user.id
+        );
+
+        // Create notifications for mentioned users
+        for (const user of mentionedUsers) {
+          const notification = await storage.createNotification({
+            type: "mention",
+            content: comment.content,
+            recipientId: user.id,
+            senderId: req.user.id,
+            taskId: task.id,
+            commentId: comment.id,
+            read: false,
+          });
+
+          // Broadcast notification
+          const notificationMessage: WebSocketMessage = {
+            type: 'notification',
+            data: notification
+          };
+
+          clients.forEach((_, clientSocket) => {
+            if (clientSocket.readyState === WebSocket.OPEN) {
+              clientSocket.send(JSON.stringify(notificationMessage));
+            }
+          });
+        }
+      }
+
+      // Notify task assignee about the comment if different from comment author
+      if (task.assigneeId && task.assigneeId !== req.user.id) {
+        const notification = await storage.createNotification({
+          type: "comment",
+          content: comment.content,
+          recipientId: task.assigneeId,
+          senderId: req.user.id,
+          taskId: task.id,
+          commentId: comment.id,
+          read: false,
+        });
+
+        // Broadcast notification
+        const notificationMessage: WebSocketMessage = {
+          type: 'notification',
+          data: notification
+        };
+
+        clients.forEach((_, clientSocket) => {
+          if (clientSocket.readyState === WebSocket.OPEN) {
+            clientSocket.send(JSON.stringify(notificationMessage));
+          }
+        });
+      }
+
+      // Broadcast comment
+      const commentMessage: WebSocketMessage = {
         type: 'comment',
         data: commentWithAuthor
       };
 
       clients.forEach((_, clientSocket) => {
         if (clientSocket.readyState === WebSocket.OPEN) {
-          clientSocket.send(JSON.stringify(message));
+          clientSocket.send(JSON.stringify(commentMessage));
         }
       });
 
@@ -236,24 +346,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/tasks/:taskId/status", async (req, res) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
-
-    try {
-      const task = await storage.getTask(Number(req.params.taskId));
-      if (!task) return res.status(404).json({ error: "Task not found" });
-
-      const updatedTask = await storage.updateTask(task.id, {
-        status: req.body.status,
-        completedAt: req.body.completedAt ? new Date(req.body.completedAt) : null
-      });
-
-      res.json(updatedTask);
-    } catch (error) {
-      console.error('Error updating task status:', error);
-      res.status(500).json({ error: "Failed to update task status" });
-    }
-  });
 
   app.patch("/api/tasks/:taskId/assign-sprint", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);

@@ -17,7 +17,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Comment, User } from "@shared/schema";
 import { useAuth } from "@/hooks/use-auth";
-import { Loader2 } from "lucide-react";
+import { Loader2, User as UserIcon } from "lucide-react";
 
 const commentSchema = z.object({
   content: z.string().min(1, "Comment cannot be empty"),
@@ -44,10 +44,14 @@ export function CommentSection({ taskId }: CommentSectionProps) {
     };
 
     ws.onmessage = (event) => {
-      const message = JSON.parse(event.data);
-      if (message.type === 'comment' && message.data.taskId === taskId) {
-        // Invalidate comments query to refresh the list
-        queryClient.invalidateQueries({ queryKey: [`/api/tasks/${taskId}/comments`] });
+      try {
+        const message = JSON.parse(event.data);
+        if (message.type === 'comment' && message.data.taskId === taskId) {
+          // Invalidate comments query to refresh the list
+          queryClient.invalidateQueries({ queryKey: [`/api/tasks/${taskId}/comments`] });
+        }
+      } catch (error) {
+        console.error("Error processing WebSocket message:", error);
       }
     };
 
@@ -58,7 +62,9 @@ export function CommentSection({ taskId }: CommentSectionProps) {
     setSocket(ws);
 
     return () => {
-      ws.close();
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.close();
+      }
     };
   }, [taskId]);
 
@@ -112,7 +118,7 @@ export function CommentSection({ taskId }: CommentSectionProps) {
           <div key={comment.id} className="flex gap-3">
             <Avatar className="h-8 w-8">
               <AvatarFallback>
-                {comment.author?.username?.[0]?.toUpperCase() || "U"}
+                {comment.author?.username?.[0]?.toUpperCase() || <UserIcon className="h-4 w-4" />}
               </AvatarFallback>
             </Avatar>
             <div className="flex-1">

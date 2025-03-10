@@ -97,6 +97,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Create notification for task assignee
       if (task.assigneeId && task.assigneeId !== req.user.id) {
+        console.log('Creating notification for task status update:', {
+          assigneeId: task.assigneeId,
+          senderId: req.user.id,
+          status: req.body.status
+        });
+
         const sender = await storage.getUser(req.user.id);
         if (!sender) {
           console.error('Sender not found:', req.user.id);
@@ -105,7 +111,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         const notification = await storage.createNotification({
           type: "task_update",
-          content: `${req.body.status}`,
+          content: `${sender.username} changed task status to ${req.body.status}`,
           recipientId: task.assigneeId,
           senderId: req.user.id,
           taskId: task.id,

@@ -18,6 +18,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Comment, User } from "@shared/schema";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2, User as UserIcon } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 const commentSchema = z.object({
   content: z.string().min(1, "Comment cannot be empty"),
@@ -31,6 +32,7 @@ interface CommentSectionProps {
 
 export function CommentSection({ taskId }: CommentSectionProps) {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [socket, setSocket] = useState<WebSocket | null>(null);
 
   // Set up WebSocket connection
@@ -74,6 +76,11 @@ export function CommentSection({ taskId }: CommentSectionProps) {
     queryKey: [`/api/tasks/${taskId}/comments`],
     onError: (error) => {
       console.error('Error fetching comments:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load comments",
+        variant: "destructive",
+      });
     }
   });
 
@@ -108,6 +115,17 @@ export function CommentSection({ taskId }: CommentSectionProps) {
     onSuccess: () => {
       form.reset();
       queryClient.invalidateQueries({ queryKey: [`/api/tasks/${taskId}/comments`] });
+      toast({
+        title: "Success",
+        description: "Comment posted successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to post comment",
+        variant: "destructive",
+      });
     },
   });
 

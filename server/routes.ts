@@ -167,6 +167,106 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ error: "Failed to fetch comments" });
     }
   });
+  // Add POST endpoint for creating comments
+  app.post("/api/tasks/:taskId/comments", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const parsed = insertCommentSchema.safeParse({
+        ...req.body,
+        taskId: Number(req.params.taskId),
+        authorId: req.user.id
+      });
+
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.message });
+
+      const task = await storage.getTask(parsed.data.taskId);
+      if (!task) return res.status(404).json({ error: "Task not found" });
+
+      // Create the comment
+      const comment = await storage.createComment(parsed.data);
+
+      // Get author details
+      const author = await storage.getUser(comment.authorId);
+      const commentWithAuthor = { ...comment, author };
+
+      // Handle mentions
+      const mentions = extractMentions(comment.content);
+      if (mentions.length) {
+        const users = await storage.getDevelopers();
+        const mentionedUsers = users.filter(user => 
+          mentions.includes(user.username) && user.id !== req.user.id
+        );
+
+        // Create notifications for mentioned users
+        for (const user of mentionedUsers) {
+          const notification = await storage.createNotification({
+            type: "mention",
+            content: comment.content,
+            recipientId: user.id,
+            senderId: req.user.id,
+            taskId: task.id,
+            commentId: comment.id,
+            read: false,
+          });
+
+          // Broadcast notification
+          const notificationMessage: WebSocketMessage = {
+            type: 'notification',
+            data: notification
+          };
+
+          clients.forEach((_, clientSocket) => {
+            if (clientSocket.readyState === WebSocket.OPEN) {
+              clientSocket.send(JSON.stringify(notificationMessage));
+            }
+          });
+        }
+      }
+
+      // Notify task assignee about the comment if different from comment author
+      if (task.assigneeId && task.assigneeId !== req.user.id) {
+        const notification = await storage.createNotification({
+          type: "comment",
+          content: comment.content,
+          recipientId: task.assigneeId,
+          senderId: req.user.id,
+          taskId: task.id,
+          commentId: comment.id,
+          read: false,
+        });
+
+        // Broadcast notification
+        const notificationMessage: WebSocketMessage = {
+          type: 'notification',
+          data: notification
+        };
+
+        clients.forEach((_, clientSocket) => {
+          if (clientSocket.readyState === WebSocket.OPEN) {
+            clientSocket.send(JSON.stringify(notificationMessage));
+          }
+        });
+      }
+
+      // Broadcast comment
+      const commentMessage: WebSocketMessage = {
+        type: 'comment',
+        data: commentWithAuthor
+      };
+
+      clients.forEach((_, clientSocket) => {
+        if (clientSocket.readyState === WebSocket.OPEN) {
+          clientSocket.send(JSON.stringify(commentMessage));
+        }
+      });
+
+      res.status(200).json(commentWithAuthor);
+    } catch (error) {
+      console.error('Error creating comment:', error);
+      res.status(500).json({ error: "Failed to create comment" });
+    }
+  });
 
   app.get("/api/projects/:projectId/tasks", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);

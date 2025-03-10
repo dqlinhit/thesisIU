@@ -51,6 +51,10 @@ export function CommentSection({ taskId }: CommentSectionProps) {
       }
     };
 
+    ws.onerror = (error) => {
+      console.error("WebSocket error:", error);
+    };
+
     setSocket(ws);
 
     return () => {
@@ -58,7 +62,7 @@ export function CommentSection({ taskId }: CommentSectionProps) {
     };
   }, [taskId]);
 
-  // Get comments and the comment authors
+  // Get comments and their authors
   const { data: comments, isLoading } = useQuery<(Comment & { author?: User })[]>({
     queryKey: [`/api/tasks/${taskId}/comments`],
   });

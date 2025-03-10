@@ -18,36 +18,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create HTTP server
   const httpServer = createServer(app);
 
-  // Setup WebSocket server
-  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
-
-  // Store connected clients
-  const clients = new Set<WebSocket>();
-
-  wss.on('connection', (socket: WebSocket) => {
-    clients.add(socket);
-
-    socket.on('message', async (message: string) => {
-      try {
-        const data: WebSocketMessage = JSON.parse(message.toString());
-
-        // Broadcast to all connected clients
-        clients.forEach(client => {
-          if (client.readyState === WebSocket.OPEN) {
-            client.send(JSON.stringify(data));
-          }
-        });
-      } catch (error) {
-        console.error('WebSocket message error:', error);
-      }
-    });
-
-    socket.on('close', () => {
-      clients.delete(socket);
-    });
+  // Setup WebSocket server with authentication handling
+  const wss = new WebSocketServer({ 
+    server: httpServer, 
+    path: '/ws',
+    verifyClient: (info, done) => {
+      // Parse the session from the upgrade request
+      const sessionParser = app.get('sessionParser');
+      sessionParser(info.req, {} as any, () => {
+        if ((info.req as any).session?.passport?.user) {
+          done(true);
+        } else {
+          done(false, 401, 'Unauthorized');
+        }
+      });
+    }
   });
 
-  // Add comment endpoints
+  // Store connected clients with their user IDs
+  const clients = new Map<WebSocket, number>();
+
+  wss.on('connection', (socket: WebSocket, request: any) => {
+    const userId = request.session?.passport?.user?.id;
+    if (userId) {
+      clients.set(socket, userId);
+
+      socket.on('message', async (message: string) => {
+        try {
+          const data: WebSocketMessage = JSON.parse(message.toString());
+
+          // Broadcast to all connected clients
+          clients.forEach((clientUserId, clientSocket) => {
+            if (clientSocket.readyState === WebSocket.OPEN) {
+              clientSocket.send(JSON.stringify({
+                ...data,
+                senderId: userId
+              }));
+            }
+          });
+        } catch (error) {
+          console.error('WebSocket message error:', error);
+        }
+      });
+
+      socket.on('close', () => {
+        clients.delete(socket);
+      });
+    }
+  });
+
+  // Add GET endpoint for task comments
+  app.get("/api/tasks/:taskId/comments", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const taskId = Number(req.params.taskId);
+      const task = await storage.getTask(taskId);
+      if (!task) return res.status(404).json({ error: "Task not found" });
+
+      const comments = await storage.getTaskComments(taskId);
+
+      // Get author details for each comment
+      const commentsWithAuthors = await Promise.all(
+        comments.map(async (comment) => {
+          const author = await storage.getUser(comment.authorId);
+          return { ...comment, author };
+        })
+      );
+
+      res.json(commentsWithAuthors);
+    } catch (error) {
+      console.error('Error fetching comments:', error);
+      res.status(500).json({ error: "Failed to fetch comments" });
+    }
+  });
+
+  // Update POST endpoint for creating comments
   app.post("/api/tasks/:taskId/comments", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
 
@@ -63,19 +109,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const task = await storage.getTask(parsed.data.taskId);
       if (!task) return res.status(404).json({ error: "Task not found" });
 
+      // Create the comment in the database
+      const comment = await storage.createComment(parsed.data);
+
+      // Get author details
+      const author = await storage.getUser(comment.authorId);
+      const commentWithAuthor = { ...comment, author };
+
       // Broadcast comment to all connected clients
       const message: WebSocketMessage = {
         type: 'comment',
-        data: parsed.data
+        data: commentWithAuthor
       };
 
-      clients.forEach(client => {
-        if (client.readyState === WebSocket.OPEN) {
-          client.send(JSON.stringify(message));
+      clients.forEach((clientUserId, clientSocket) => {
+        if (clientSocket.readyState === WebSocket.OPEN) {
+          clientSocket.send(JSON.stringify(message));
         }
       });
 
-      res.status(201).json(parsed.data);
+      res.status(201).json(commentWithAuthor);
     } catch (error) {
       console.error('Error creating comment:', error);
       res.status(500).json({ error: "Failed to create comment" });
@@ -100,9 +153,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         data: parsed.data
       };
 
-      clients.forEach(client => {
-        if (client.readyState === WebSocket.OPEN) {
-          client.send(JSON.stringify(message));
+      clients.forEach((clientUserId, clientSocket) => {
+        if (clientSocket.readyState === WebSocket.OPEN) {
+          clientSocket.send(JSON.stringify(message));
         }
       });
 

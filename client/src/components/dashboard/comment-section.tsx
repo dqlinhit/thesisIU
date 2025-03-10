@@ -15,7 +15,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { format } from "date-fns";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Comment } from "@shared/schema";
+import type { Comment, User } from "@shared/schema";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
 
@@ -51,14 +51,15 @@ export function CommentSection({ taskId }: CommentSectionProps) {
       }
     };
 
-    setSocket(socket);
+    setSocket(ws);
 
     return () => {
       ws.close();
     };
   }, [taskId]);
 
-  const { data: comments, isLoading } = useQuery<Comment[]>({
+  // Get comments and the comment authors
+  const { data: comments, isLoading } = useQuery<(Comment & { author?: User })[]>({
     queryKey: [`/api/tasks/${taskId}/comments`],
   });
 
@@ -107,12 +108,12 @@ export function CommentSection({ taskId }: CommentSectionProps) {
           <div key={comment.id} className="flex gap-3">
             <Avatar className="h-8 w-8">
               <AvatarFallback>
-                {comment.authorName?.[0]?.toUpperCase() || "U"}
+                {comment.author?.username?.[0]?.toUpperCase() || "U"}
               </AvatarFallback>
             </Avatar>
             <div className="flex-1">
               <div className="flex items-center gap-2">
-                <span className="font-medium">{comment.authorName}</span>
+                <span className="font-medium">{comment.author?.username || "Unknown User"}</span>
                 <span className="text-sm text-muted-foreground">
                   {format(new Date(comment.createdAt), "MMM d, yyyy 'at' h:mm a")}
                 </span>

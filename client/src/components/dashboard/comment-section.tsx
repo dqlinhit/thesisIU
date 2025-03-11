@@ -44,7 +44,9 @@ export function CommentSection({ taskId }: CommentSectionProps) {
   const [mentionSearch, setMentionSearch] = useState("");
   const [showMentions, setShowMentions] = useState(false);
   const [cursorPosition, setCursorPosition] = useState(0);
+  const [selectedMentionIndex, setSelectedMentionIndex] = useState(0); // Added state for selected mention
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const mentionListRef = useRef<HTMLDivElement>(null); // Added ref for mention list
 
   // Set up WebSocket connection
   useEffect(() => {
@@ -145,8 +147,43 @@ export function CommentSection({ taskId }: CommentSectionProps) {
     },
   });
 
-  const onSubmit = (values: FormValues) => {
-    createComment.mutate(values);
+  const onSubmit = async (values: FormValues) => {
+    try {
+      // Highlight mention formatting for better user experience
+      const formattedContent = values.content.replace(/@(\w+)/g, (match) => {
+        // Check if the username exists in developers list
+        const username = match.substring(1);
+        const developer = developers.find(dev => dev.username === username);
+        return developer ? match : match; // We'll keep the original text either way
+      });
+
+      const commentData = {
+        ...values,
+        content: formattedContent
+      };
+
+      console.log('Creating comment with data:', commentData);
+      const response = await fetch(`/api/tasks/${taskId}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(commentData)
+      });
+
+      if (!response.ok) throw new Error('Failed to create comment');
+
+      const comment = await response.json();
+      console.log('Create comment API response:', comment);
+
+      form.reset();
+      setShowMentions(false);
+    } catch (error) {
+      console.error('Error creating comment:', error);
+      toast({
+        title: "Error",
+        description: "Failed to create comment",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -161,6 +198,7 @@ export function CommentSection({ taskId }: CommentSectionProps) {
     if (matches) {
       setMentionSearch(matches[1]);
       setShowMentions(true);
+      setSelectedMentionIndex(0); // Reset selected index
     } else {
       setShowMentions(false);
     }
@@ -169,20 +207,32 @@ export function CommentSection({ taskId }: CommentSectionProps) {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (showMentions && (e.key === 'Tab' || e.key === 'Enter')) {
-      e.preventDefault();
-      // Get the first matching developer
-      const matchingDev = developers.find(dev => 
-        dev.username.toLowerCase().includes(mentionSearch.toLowerCase()) &&
-        dev.id !== user?.id
+    if (showMentions) {
+      const filteredDevelopers = developers.filter(dev =>
+        dev.username.toLowerCase().includes(mentionSearch.toLowerCase())
       );
-      if (matchingDev) {
-        insertMention(matchingDev.username);
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedMentionIndex(prev =>
+          prev < filteredDevelopers.length - 1 ? prev + 1 : prev
+        );
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedMentionIndex(prev => prev > 0 ? prev - 1 : 0);
+      } else if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        if (filteredDevelopers.length > 0) {
+          completeMention(filteredDevelopers[selectedMentionIndex].username);
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        setShowMentions(false);
       }
     }
   };
 
-  const insertMention = (username: string) => {
+  const completeMention = (username: string) => {
     const textarea = textareaRef.current;
     if (!textarea) return;
 
@@ -210,6 +260,31 @@ export function CommentSection({ taskId }: CommentSectionProps) {
     });
   };
 
+  // Close mentions dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (mentionListRef.current && !mentionListRef.current.contains(event.target as Node) &&
+          textareaRef.current && !textareaRef.current.contains(event.target as Node)) {
+        setShowMentions(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
+
+  // Format comment text to highlight mentions for display
+  const formatCommentContent = (content: string) => {
+    return content.replace(/@(\w+)/g, (match, username) => {
+      const isDeveloper = developers.some(dev => dev.username === username);
+      return isDeveloper
+        ? `<span class="text-blue-500 font-medium">${match}</span>`
+        : match;
+    });
+  };
+
   if (isLoading) {
     return (
       <div className="flex justify-center py-4">
@@ -222,20 +297,23 @@ export function CommentSection({ taskId }: CommentSectionProps) {
     <div className="space-y-4">
       <div className="space-y-4">
         {comments.map((comment) => (
-          <div key={comment.id} className="flex gap-3">
+          <div key={comment.id} className="flex gap-2 p-4 border rounded-lg">
             <Avatar className="h-8 w-8">
               <AvatarFallback>
-                {comment.author?.username?.[0]?.toUpperCase() || <UserIcon className="h-4 w-4" />}
+                {comment.author?.username?.[0]?.toUpperCase() || "U"}
               </AvatarFallback>
             </Avatar>
-            <div className="flex-1">
+            <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="font-medium">{comment.author?.username || "Unknown User"}</span>
-                <span className="text-sm text-muted-foreground">
-                  {format(new Date(comment.createdAt), "MMM d, yyyy 'at' h:mm a")}
+                <span className="font-medium">{comment.author?.username || "Unknown"}</span>
+                <span className="text-xs text-muted-foreground">
+                  {comment.createdAt ? new Date(comment.createdAt).toLocaleString() : ""}
                 </span>
               </div>
-              <p className="mt-1 text-sm">{highlightMentions(comment.content)}</p>
+              <p
+                className="text-sm whitespace-pre-line"
+                dangerouslySetInnerHTML={{ __html: formatCommentContent(comment.content) }}
+              ></p>
             </div>
           </div>
         ))}
@@ -259,40 +337,34 @@ export function CommentSection({ taskId }: CommentSectionProps) {
                   />
                 </FormControl>
                 {showMentions && (
-                  <div className="absolute bottom-full mb-1 w-full">
-                    <Command className="rounded-lg border shadow-md">
-                      <CommandInput 
-                        placeholder="Search team members..."
-                        value={mentionSearch}
-                        onValueChange={setMentionSearch}
-                      />
-                      <CommandEmpty>No team members found.</CommandEmpty>
-                      <CommandGroup>
-                        {developers
-                          .filter(dev => 
-                            dev.username.toLowerCase().includes(mentionSearch.toLowerCase()) &&
-                            dev.id !== user?.id
-                          )
-                          .map(dev => (
-                            <CommandItem
-                              key={dev.id}
-                              value={dev.username}
-                              onSelect={(value) => {
-                                insertMention(value);
-                              }}
-                              className="cursor-pointer"
-                            >
-                              <Avatar className="h-6 w-6 mr-2">
-                                <AvatarFallback>
-                                  {dev.username[0].toUpperCase()}
-                                </AvatarFallback>
+                  <div
+                    ref={mentionListRef}
+                    className="absolute bottom-full mb-2 bg-white dark:bg-gray-800 rounded-md shadow-lg border z-10"
+                  >
+                    <div className="p-2 max-h-40 overflow-y-auto">
+                      {developers
+                        .filter(dev => dev.username.toLowerCase().includes(mentionSearch.toLowerCase()))
+                        .map((dev, index) => (
+                          <div
+                            key={dev.id}
+                            className={`p-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer rounded-md ${
+                              index === selectedMentionIndex ? 'bg-gray-100 dark:bg-gray-700' : ''
+                            }`}
+                            onClick={() => completeMention(dev.username)}
+                            onMouseEnter={() => setSelectedMentionIndex(index)}
+                          >
+                            <div className="flex items-center gap-2">
+                              <Avatar className="h-6 w-6">
+                                <AvatarFallback className="text-xs">{dev.username.charAt(0).toUpperCase()}</AvatarFallback>
                               </Avatar>
-                              {dev.username}
-                            </CommandItem>
-                          ))
-                        }
-                      </CommandGroup>
-                    </Command>
+                              <span>@{dev.username}</span>
+                            </div>
+                          </div>
+                        ))}
+                      {developers.filter(dev => dev.username.toLowerCase().includes(mentionSearch.toLowerCase())).length === 0 && (
+                        <div className="p-2 text-sm text-gray-500">No developers found</div>
+                      )}
+                    </div>
                   </div>
                 )}
                 <FormMessage />

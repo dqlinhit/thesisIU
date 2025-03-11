@@ -17,6 +17,54 @@ function extractMentions(content: string): string[] {
   return matches ? matches.map(match => match.slice(1)) : [];
 }
 
+// Enhanced function to track notification delivery
+async function createMentionNotification(
+  mentionedUsername: string, 
+  senderId: number, 
+  taskId: number, 
+  commentId: number, 
+  content: string,
+  clients: Map<WebSocket, number>
+): Promise<boolean> {
+  try {
+    // Find the user by username
+    const users = await storage.getDevelopers();
+    const mentionedUser = users.find(user => user.username === mentionedUsername);
+    
+    if (!mentionedUser || mentionedUser.id === senderId) {
+      return false; // User not found or is the sender
+    }
+    
+    // Create notification
+    const notification = await storage.createNotification({
+      type: "mention",
+      content: content,
+      recipientId: mentionedUser.id,
+      senderId: senderId,
+      taskId: taskId,
+      commentId: commentId,
+      read: false,
+    });
+    
+    // Broadcast notification
+    const notificationMessage: WebSocketMessage = {
+      type: 'notification',
+      data: notification
+    };
+    
+    clients.forEach((_, clientSocket) => {
+      if (clientSocket.readyState === WebSocket.OPEN) {
+        clientSocket.send(JSON.stringify(notificationMessage));
+      }
+    });
+    
+    return true;
+  } catch (error) {
+    console.error('Error creating mention notification:', error);
+    return false;
+  }
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   setupAuth(app);
   app.use(express.json());
@@ -196,38 +244,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const author = await storage.getUser(comment.authorId);
       const commentWithAuthor = { ...comment, author };
 
-      // Handle mentions
+      // Handle mentions with improved tracking
       const mentions = extractMentions(comment.content);
       if (mentions.length) {
-        const users = await storage.getDevelopers();
-        const mentionedUsers = users.filter(user => 
-          mentions.includes(user.username) && user.id !== req.user.id
+        console.log('Detected mentions:', mentions);
+        
+        // Process each mention with the enhanced function
+        const notificationResults = await Promise.all(
+          mentions.map(username => 
+            createMentionNotification(
+              username,
+              req.user.id,
+              task.id,
+              comment.id,
+              comment.content,
+              clients
+            )
+          )
         );
-
-        // Create notifications for mentioned users
-        for (const user of mentionedUsers) {
-          const notification = await storage.createNotification({
-            type: "mention",
-            content: comment.content,
-            recipientId: user.id,
-            senderId: req.user.id,
-            taskId: task.id,
-            commentId: comment.id,
-            read: false,
-          });
-
-          // Broadcast notification
-          const notificationMessage: WebSocketMessage = {
-            type: 'notification',
-            data: notification
-          };
-
-          clients.forEach((_, clientSocket) => {
-            if (clientSocket.readyState === WebSocket.OPEN) {
-              clientSocket.send(JSON.stringify(notificationMessage));
-            }
-          });
-        }
+        
+        const successfulMentions = notificationResults.filter(result => result).length;
+        console.log(`Successfully notified ${successfulMentions} of ${mentions.length} mentioned users`);
       }
 
       // Notify task assignee about the comment if different from comment author

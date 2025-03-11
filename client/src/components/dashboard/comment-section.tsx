@@ -169,7 +169,7 @@ export function CommentSection({ taskId }: CommentSectionProps) {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (showMentions && e.key === 'Tab') {
+    if (showMentions && (e.key === 'Tab' || e.key === 'Enter')) {
       e.preventDefault();
       // Get the first matching developer
       const matchingDev = developers.find(dev => 
@@ -198,6 +198,7 @@ export function CommentSection({ taskId }: CommentSectionProps) {
     textarea.focus();
     const newCursorPosition = beforeMention.length + username.length + 2; // +2 for @ and space
     textarea.setSelectionRange(newCursorPosition, newCursorPosition);
+    setCursorPosition(newCursorPosition);
   };
 
   const highlightMentions = (text: string) => {
@@ -260,7 +261,11 @@ export function CommentSection({ taskId }: CommentSectionProps) {
                 {showMentions && (
                   <div className="absolute bottom-full mb-1 w-full">
                     <Command className="rounded-lg border shadow-md">
-                      <CommandInput placeholder="Search team members..." />
+                      <CommandInput 
+                        placeholder="Search team members..."
+                        value={mentionSearch}
+                        onValueChange={setMentionSearch}
+                      />
                       <CommandEmpty>No team members found.</CommandEmpty>
                       <CommandGroup>
                         {developers
@@ -272,7 +277,9 @@ export function CommentSection({ taskId }: CommentSectionProps) {
                             <CommandItem
                               key={dev.id}
                               value={dev.username}
-                              onSelect={() => insertMention(dev.username)}
+                              onSelect={() => {
+                                insertMention(dev.username);
+                              }}
                               className="cursor-pointer"
                             >
                               <Avatar className="h-6 w-6 mr-2">

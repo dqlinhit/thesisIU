@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -19,6 +19,18 @@ import type { Comment, User } from "@shared/schema";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2, User as UserIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+} from "@/components/ui/command";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 const commentSchema = z.object({
   content: z.string().min(1, "Comment cannot be empty"),
@@ -34,6 +46,10 @@ export function CommentSection({ taskId }: CommentSectionProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [socket, setSocket] = useState<WebSocket | null>(null);
+  const [mentionSearch, setMentionSearch] = useState("");
+  const [showMentions, setShowMentions] = useState(false);
+  const [cursorPosition, setCursorPosition] = useState(0);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Set up WebSocket connection
   useEffect(() => {
@@ -70,6 +86,11 @@ export function CommentSection({ taskId }: CommentSectionProps) {
       }
     };
   }, [taskId]);
+
+  // Get developers for mentions
+  const { data: developers = [] } = useQuery<User[]>({
+    queryKey: ["/api/developers"],
+  });
 
   // Get comments and their authors
   const { data: comments = [], isLoading } = useQuery<(Comment & { author?: User })[]>({
@@ -133,6 +154,50 @@ export function CommentSection({ taskId }: CommentSectionProps) {
     createComment.mutate(values);
   };
 
+  const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const value = e.target.value;
+    const position = e.target.selectionStart;
+    setCursorPosition(position);
+
+    // Check if we're in the middle of typing a mention
+    const textBeforeCursor = value.slice(0, position);
+    const matches = textBeforeCursor.match(/@(\w*)$/);
+
+    if (matches) {
+      setMentionSearch(matches[1]);
+      setShowMentions(true);
+    } else {
+      setShowMentions(false);
+    }
+
+    form.setValue("content", value);
+  };
+
+  const insertMention = (username: string) => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
+    const content = form.getValues("content");
+    const beforeMention = content.slice(0, cursorPosition).replace(/@\w*$/, '');
+    const afterMention = content.slice(cursorPosition);
+
+    const newContent = `${beforeMention}@${username} ${afterMention}`;
+    form.setValue("content", newContent);
+    setShowMentions(false);
+
+    // Set focus back to textarea
+    textarea.focus();
+  };
+
+  const highlightMentions = (text: string) => {
+    return text.split(/(@\w+)/).map((part, index) => {
+      if (part.startsWith('@')) {
+        return <span key={index} className="text-primary font-medium">{part}</span>;
+      }
+      return part;
+    });
+  };
+
   if (isLoading) {
     return (
       <div className="flex justify-center py-4">
@@ -158,7 +223,7 @@ export function CommentSection({ taskId }: CommentSectionProps) {
                   {format(new Date(comment.createdAt), "MMM d, yyyy 'at' h:mm a")}
                 </span>
               </div>
-              <p className="mt-1 text-sm">{comment.content}</p>
+              <p className="mt-1 text-sm">{highlightMentions(comment.content)}</p>
             </div>
           </div>
         ))}
@@ -170,14 +235,47 @@ export function CommentSection({ taskId }: CommentSectionProps) {
             control={form.control}
             name="content"
             render={({ field }) => (
-              <FormItem>
+              <FormItem className="relative">
                 <FormControl>
                   <Textarea
-                    placeholder="Write a comment..."
+                    placeholder="Write a comment... (Use @ to mention team members)"
                     className="min-h-[80px]"
+                    ref={textareaRef}
                     {...field}
+                    onChange={handleTextareaChange}
                   />
                 </FormControl>
+                {showMentions && (
+                  <div className="absolute bottom-full mb-1 w-full">
+                    <Command className="rounded-lg border shadow-md">
+                      <CommandInput placeholder="Search team members..." />
+                      <CommandEmpty>No team members found.</CommandEmpty>
+                      <CommandGroup>
+                        {developers
+                          .filter(dev => 
+                            dev.username.toLowerCase().includes(mentionSearch.toLowerCase()) &&
+                            dev.id !== user?.id
+                          )
+                          .map(dev => (
+                            <CommandItem
+                              key={dev.id}
+                              value={dev.username}
+                              onSelect={() => insertMention(dev.username)}
+                              className="cursor-pointer"
+                            >
+                              <Avatar className="h-6 w-6 mr-2">
+                                <AvatarFallback>
+                                  {dev.username[0].toUpperCase()}
+                                </AvatarFallback>
+                              </Avatar>
+                              {dev.username}
+                            </CommandItem>
+                          ))
+                        }
+                      </CommandGroup>
+                    </Command>
+                  </div>
+                )}
                 <FormMessage />
               </FormItem>
             )}

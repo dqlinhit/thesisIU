@@ -277,8 +277,8 @@ export function CommentSection({ taskId }: CommentSectionProps) {
                             <CommandItem
                               key={dev.id}
                               value={dev.username}
-                              onSelect={() => {
-                                insertMention(dev.username);
+                              onSelect={(value) => {
+                                insertMention(value);
                               }}
                               className="cursor-pointer"
                             >

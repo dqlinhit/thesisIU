@@ -26,11 +26,6 @@ import {
   CommandInput,
   CommandItem,
 } from "@/components/ui/command";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 
 const commentSchema = z.object({
   content: z.string().min(1, "Comment cannot be empty"),
@@ -173,6 +168,20 @@ export function CommentSection({ taskId }: CommentSectionProps) {
     form.setValue("content", value);
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (showMentions && e.key === 'Tab') {
+      e.preventDefault();
+      // Get the first matching developer
+      const matchingDev = developers.find(dev => 
+        dev.username.toLowerCase().includes(mentionSearch.toLowerCase()) &&
+        dev.id !== user?.id
+      );
+      if (matchingDev) {
+        insertMention(matchingDev.username);
+      }
+    }
+  };
+
   const insertMention = (username: string) => {
     const textarea = textareaRef.current;
     if (!textarea) return;
@@ -185,8 +194,10 @@ export function CommentSection({ taskId }: CommentSectionProps) {
     form.setValue("content", newContent);
     setShowMentions(false);
 
-    // Set focus back to textarea
+    // Set focus back to textarea and move cursor to end of mention
     textarea.focus();
+    const newCursorPosition = beforeMention.length + username.length + 2; // +2 for @ and space
+    textarea.setSelectionRange(newCursorPosition, newCursorPosition);
   };
 
   const highlightMentions = (text: string) => {
@@ -243,6 +254,7 @@ export function CommentSection({ taskId }: CommentSectionProps) {
                     ref={textareaRef}
                     {...field}
                     onChange={handleTextareaChange}
+                    onKeyDown={handleKeyDown}
                   />
                 </FormControl>
                 {showMentions && (

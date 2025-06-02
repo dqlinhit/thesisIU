@@ -15,7 +15,9 @@ import {
   UserPlus,
   Settings,
   Activity,
-  Target
+  Target,
+  UserMinus,
+  MoreHorizontal
 } from "lucide-react";
 import { type Task, type User, type Sprint } from "@shared/schema";
 import { useAuth } from "@/hooks/use-auth";
@@ -34,6 +36,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -267,9 +275,9 @@ export function TeamManagement({ projectId }: TeamManagementProps) {
           </CardHeader>
           <CardContent>
             <div className="flex gap-4">
-              <Dialog>
+              <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
                 <DialogTrigger asChild>
-                  <Button>
+                  <Button disabled={availableDevelopers.length === 0}>
                     <UserPlus className="h-4 w-4 mr-2" />
                     Add Team Member
                   </Button>
@@ -279,7 +287,7 @@ export function TeamManagement({ projectId }: TeamManagementProps) {
                     <DialogTitle>Add Team Member</DialogTitle>
                   </DialogHeader>
                   <div className="space-y-4">
-                    <Select>
+                    <Select value={selectedDeveloper} onValueChange={setSelectedDeveloper}>
                       <SelectTrigger>
                         <SelectValue placeholder="Select a developer to add" />
                       </SelectTrigger>
@@ -296,6 +304,23 @@ export function TeamManagement({ projectId }: TeamManagementProps) {
                         All available developers are already on this team.
                       </p>
                     )}
+                    <div className="flex justify-end gap-2">
+                      <Button 
+                        variant="outline" 
+                        onClick={() => {
+                          setIsAddDialogOpen(false);
+                          setSelectedDeveloper("");
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button 
+                        onClick={handleAddMember}
+                        disabled={!selectedDeveloper || addTeamMember.isPending}
+                      >
+                        {addTeamMember.isPending ? "Adding..." : "Add Member"}
+                      </Button>
+                    </div>
                   </div>
                 </DialogContent>
               </Dialog>
@@ -321,6 +346,25 @@ export function TeamManagement({ projectId }: TeamManagementProps) {
                     {member.role}
                   </Badge>
                 </div>
+                {user?.role === "manager" && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="h-8 w-8">
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onClick={() => removeTeamMember.mutate(member.id)}
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                        disabled={removeTeamMember.isPending}
+                      >
+                        <UserMinus className="h-4 w-4 mr-2" />
+                        Remove from team
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
               </div>
             </CardHeader>
             

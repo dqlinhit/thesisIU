@@ -24,6 +24,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ProjectMetrics } from "@/components/dashboard/project-metrics";
 import { Separator } from "@/components/ui/separator";
 import { NotificationsPanel } from "@/components/dashboard/notifications-panel";
+import { TeamManagement } from "@/components/dashboard/team-management";
 
 export default function ProjectDetail() {
   const { user, logoutMutation } = useAuth();
@@ -205,8 +206,7 @@ export default function ProjectDetail() {
               </TabsContent>
 
               <TabsContent value="team" className="mt-6">
-                <h3 className="text-lg font-semibold mb-4">Team Members</h3>
-                <p className="text-muted-foreground">Team management features coming soon.</p>
+                <TeamManagement projectId={projectId} />
               </TabsContent>
 
               <TabsContent value="retrospective" className="mt-6">

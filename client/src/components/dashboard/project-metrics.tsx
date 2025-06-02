@@ -117,9 +117,9 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
   );
 
   const priorityData = useMemo(() => [
-    { name: "High", value: tasks.filter(task => task.priority === "high").length },
-    { name: "Medium", value: tasks.filter(task => task.priority === "medium").length },
-    { name: "Low", value: tasks.filter(task => task.priority === "low").length },
+    { name: "High", value: tasks.filter(task => task.priority === "high").length, fill: "var(--color-high)" },
+    { name: "Medium", value: tasks.filter(task => task.priority === "medium").length, fill: "var(--color-medium)" },
+    { name: "Low", value: tasks.filter(task => task.priority === "low").length, fill: "var(--color-low)" },
   ], [tasks]);
 
   const burndownData = useMemo(() => {
@@ -261,16 +261,19 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
                     <BarChart
                       data={velocityData}
                       margin={{ top: 20, right: 30, bottom: 40, left: 30 }}
+                      barCategoryGap="20%"
+                      maxBarSize={60}
                     >
                       <XAxis
                         dataKey="name"
-                        tick={{ fill: 'var(--foreground)' }}
+                        tick={{ fill: 'var(--foreground)', fontSize: 12 }}
                         angle={-45}
                         textAnchor="end"
                         height={60}
+                        interval={0}
                       />
                       <YAxis
-                        tick={{ fill: 'var(--foreground)' }}
+                        tick={{ fill: 'var(--foreground)', fontSize: 12 }}
                         label={{
                           value: 'Story Points Completed',
                           angle: -90,
@@ -311,13 +314,16 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
                   <BarChart
                     data={priorityData}
                     margin={{ top: 20, right: 30, bottom: 20, left: 30 }}
+                    barCategoryGap="25%"
+                    maxBarSize={80}
                   >
                     <XAxis
                       dataKey="name"
-                      tick={{ fill: 'var(--foreground)' }}
+                      tick={{ fill: 'var(--foreground)', fontSize: 12 }}
+                      interval={0}
                     />
                     <YAxis
-                      tick={{ fill: 'var(--foreground)' }}
+                      tick={{ fill: 'var(--foreground)', fontSize: 12 }}
                       label={{
                         value: 'Number of Tasks',
                         angle: -90,
@@ -328,8 +334,6 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
                     <ChartTooltip content={<ChartTooltipContent />} />
                     <Bar
                       dataKey="value"
-                      name={(entry) => entry.name.toLowerCase()}
-                      fill={(entry) => `var(--color-${entry.name.toLowerCase()})`}
                       radius={[4, 4, 0, 0]}
                     />
                   </BarChart>
@@ -420,16 +424,19 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
                       <BarChart
                         data={taskDistributionData}
                         margin={{ top: 20, right: 30, bottom: 40, left: 30 }}
+                        barCategoryGap="20%"
+                        maxBarSize={50}
                       >
                         <XAxis
                           dataKey="name"
-                          tick={{ fill: 'var(--foreground)' }}
+                          tick={{ fill: 'var(--foreground)', fontSize: 12 }}
                           angle={-45}
                           textAnchor="end"
                           height={60}
+                          interval={0}
                         />
                         <YAxis
-                          tick={{ fill: 'var(--foreground)' }}
+                          tick={{ fill: 'var(--foreground)', fontSize: 12 }}
                           label={{
                             value: 'Number of Tasks',
                             angle: -90,
@@ -443,13 +450,13 @@ export function ProjectMetrics({ projectId }: ProjectMetricsProps) {
                           dataKey="completed"
                           stackId="stack"
                           fill="var(--color-completed)"
-                          radius={[4, 4, 0, 0]}
+                          radius={[0, 0, 0, 0]}
                         />
                         <Bar
                           dataKey="in_progress"
                           stackId="stack"
                           fill="var(--color-in_progress)"
-                          radius={[4, 4, 0, 0]}
+                          radius={[0, 0, 0, 0]}
                         />
                         <Bar
                           dataKey="todo"

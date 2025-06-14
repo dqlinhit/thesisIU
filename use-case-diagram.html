@@ -1,0 +1,273 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Management Platform - Use Case Diagram</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .diagram-container {
+            background-color: white;
+            border: 2px solid #333;
+            border-radius: 10px;
+            padding: 30px;
+            max-width: 1200px;
+            margin: 0 auto;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .title {
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 30px;
+            color: #333;
+        }
+        .actors {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 30px;
+        }
+        .actor {
+            text-align: center;
+            font-weight: bold;
+            color: #0066cc;
+        }
+        .actor-icon {
+            width: 60px;
+            height: 80px;
+            margin: 0 auto 10px;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>') no-repeat center;
+            background-size: contain;
+        }
+        .system-boundary {
+            border: 3px solid #666;
+            border-radius: 15px;
+            padding: 40px 30px;
+            margin: 30px 50px;
+            background-color: #fafafa;
+            position: relative;
+        }
+        .system-title {
+            position: absolute;
+            top: -15px;
+            left: 20px;
+            background-color: white;
+            padding: 5px 15px;
+            font-weight: bold;
+            font-size: 18px;
+            color: #666;
+        }
+        .use-cases {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .use-case {
+            background-color: #e6f3ff;
+            border: 2px solid #0066cc;
+            border-radius: 50px;
+            padding: 15px 20px;
+            text-align: center;
+            font-size: 14px;
+            font-weight: 500;
+            color: #333;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .category {
+            grid-column: 1 / -1;
+            font-weight: bold;
+            color: #0066cc;
+            text-align: center;
+            margin: 20px 0 10px;
+            padding: 10px;
+            background-color: #f0f8ff;
+            border-radius: 8px;
+            border-left: 4px solid #0066cc;
+        }
+        .manager-only {
+            background-color: #fff0e6;
+            border-color: #ff6600;
+        }
+        .developer-focus {
+            background-color: #e6ffe6;
+            border-color: #00cc00;
+        }
+        .shared {
+            background-color: #f0e6ff;
+            border-color: #6600cc;
+        }
+        .connections {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #f9f9f9;
+            border-radius: 8px;
+        }
+        .connections h3 {
+            color: #333;
+            margin-bottom: 15px;
+        }
+        .connection-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 15px;
+        }
+        .connection-item {
+            padding: 10px;
+            background-color: white;
+            border-left: 4px solid #0066cc;
+            border-radius: 4px;
+        }
+        .legend {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #f0f0f0;
+            border-radius: 8px;
+        }
+        .legend-item {
+            display: inline-block;
+            margin: 5px 15px 5px 0;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div class="diagram-container">
+        <div class="title">Project Management Platform - Use Case Diagram</div>
+        
+        <div class="actors">
+            <div class="actor">
+                <div class="actor-icon"></div>
+                <div>Project Manager</div>
+            </div>
+            <div class="actor">
+                <div class="actor-icon"></div>
+                <div>Developer</div>
+            </div>
+        </div>
+
+        <div class="system-boundary">
+            <div class="system-title">Project Management System</div>
+            
+            <div class="use-cases">
+                <!-- Authentication & User Management -->
+                <div class="category">🔐 Authentication & User Management</div>
+                <div class="use-case shared">Login to System</div>
+                <div class="use-case shared">Logout from System</div>
+                <div class="use-case shared">View User Profile</div>
+                <div class="use-case shared">Manage Session</div>
+
+                <!-- Project Management -->
+                <div class="category">📋 Project Management</div>
+                <div class="use-case manager-only">Create New Project</div>
+                <div class="use-case manager-only">Edit Project Details</div>
+                <div class="use-case shared">View Project Dashboard</div>
+                <div class="use-case shared">Switch Between Projects</div>
+                <div class="use-case shared">View Project Metrics</div>
+                <div class="use-case shared">View Project Progress</div>
+
+                <!-- Sprint Management -->
+                <div class="category">🏃‍♂️ Sprint Management</div>
+                <div class="use-case manager-only">Create Sprint</div>
+                <div class="use-case manager-only">Edit Sprint Details</div>
+                <div class="use-case manager-only">Delete Sprint</div>
+                <div class="use-case manager-only">Lock/Unlock Sprint</div>
+                <div class="use-case shared">View Sprint Status</div>
+                <div class="use-case shared">View Sprint Velocity</div>
+                <div class="use-case shared">View Sprint Capacity</div>
+                <div class="use-case shared">Mark Sprint as Favorite</div>
+
+                <!-- Task Management -->
+                <div class="category">✅ Task Management</div>
+                <div class="use-case manager-only">Create Task</div>
+                <div class="use-case manager-only">Assign Task to Developer</div>
+                <div class="use-case manager-only">Set Task Priority</div>
+                <div class="use-case manager-only">Set Story Points</div>
+                <div class="use-case shared">Update Task Status</div>
+                <div class="use-case shared">Move Task Between Sprints</div>
+                <div class="use-case shared">Move Task to Backlog</div>
+                <div class="use-case shared">View Task Details</div>
+                <div class="use-case developer-focus">View My Assigned Tasks</div>
+                <div class="use-case shared">Drag and Drop Tasks</div>
+
+                <!-- Team Management -->
+                <div class="category">👥 Team Management</div>
+                <div class="use-case manager-only">Add Team Member</div>
+                <div class="use-case manager-only">Remove Team Member</div>
+                <div class="use-case shared">View Team Members</div>
+                <div class="use-case shared">View Team Statistics</div>
+                <div class="use-case shared">View Developer Workload</div>
+
+                <!-- Communication & Collaboration -->
+                <div class="category">💬 Communication & Collaboration</div>
+                <div class="use-case shared">Add Comment to Task</div>
+                <div class="use-case shared">Mention Team Member (@mention)</div>
+                <div class="use-case shared">View Task Comments</div>
+                <div class="use-case shared">Receive Real-time Notifications</div>
+                <div class="use-case shared">View Notification Panel</div>
+                <div class="use-case shared">Mark Notification as Read</div>
+
+                <!-- Analytics & Reporting -->
+                <div class="category">📊 Analytics & Reporting</div>
+                <div class="use-case shared">View Burndown Charts</div>
+                <div class="use-case shared">View Velocity Charts</div>
+                <div class="use-case shared">View Team Performance</div>
+                <div class="use-case shared">View Project Completion Rate</div>
+                <div class="use-case shared">View Sprint Historical Data</div>
+                <div class="use-case shared">Generate Project Reports</div>
+            </div>
+        </div>
+
+        <div class="connections">
+            <h3>Key Relationships & Includes</h3>
+            <div class="connection-list">
+                <div class="connection-item">
+                    <strong>Create Task</strong> includes "Assign Task to Developer"
+                </div>
+                <div class="connection-item">
+                    <strong>Add Comment</strong> extends "Mention Team Member"
+                </div>
+                <div class="connection-item">
+                    <strong>Update Task Status</strong> triggers "Send Notification"
+                </div>
+                <div class="connection-item">
+                    <strong>Login</strong> precedes all other use cases
+                </div>
+                <div class="connection-item">
+                    <strong>Create Project</strong> includes "Add Team Member"
+                </div>
+                <div class="connection-item">
+                    <strong>View Dashboard</strong> includes "View Project Metrics"
+                </div>
+            </div>
+        </div>
+
+        <div class="legend">
+            <h3>Legend</h3>
+            <div class="legend-item manager-only">Manager Only</div>
+            <div class="legend-item developer-focus">Developer Focused</div>
+            <div class="legend-item shared">Shared (Both Roles)</div>
+        </div>
+
+        <div style="margin-top: 30px; padding: 20px; background-color: #e8f4f8; border-radius: 8px;">
+            <h3 style="color: #333; margin-bottom: 15px;">System Features Summary</h3>
+            <ul style="margin: 0; color: #555; line-height: 1.6;">
+                <li><strong>Role-based Access Control:</strong> Managers have administrative privileges, Developers focus on task execution</li>
+                <li><strong>Real-time Communication:</strong> WebSocket-based notifications and live updates</li>
+                <li><strong>Agile Methodology Support:</strong> Sprint planning, velocity tracking, and burndown charts</li>
+                <li><strong>Collaborative Features:</strong> Comments, mentions, and team visibility</li>
+                <li><strong>Visual Task Management:</strong> Drag-and-drop interface with sprint boards</li>
+                <li><strong>Analytics & Insights:</strong> Comprehensive reporting and performance metrics</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>

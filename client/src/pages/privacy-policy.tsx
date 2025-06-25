@@ -121,7 +121,7 @@ export default function PrivacyPolicy() {
                 <p className="text-muted-foreground leading-relaxed">
                   If you have any questions about this Privacy Policy, please contact us through the platform's support channels.
                 </p>
-              </div>
+              </section>
             </div>
           </CardContent>
         </Card>

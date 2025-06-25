@@ -4,6 +4,16 @@ import { eq, and, or } from "drizzle-orm";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import { pool } from "./db";
+import { scrypt, randomBytes } from "crypto";
+import { promisify } from "util";
+
+const scryptAsync = promisify(scrypt);
+
+async function hashPassword(password: string) {
+  const salt = randomBytes(16).toString("hex");
+  const buf = (await scryptAsync(password, salt, 64)) as Buffer;
+  return `${buf.toString("hex")}.${salt}`;
+}
 
 const PostgresSessionStore = connectPg(session);
 
@@ -62,12 +72,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.username, username));
+    const [user] = await db.select().from(users).where(or(eq(users.username, username), eq(users.email, username)));
     return user;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const [user] = await db.insert(users).values(insertUser).returning();
+    const hashedPassword = await hashPassword(insertUser.password);
+    const [user] = await db
+      .insert(users)
+      .values({ 
+        username: insertUser.username,
+        email: insertUser.email,
+        password: hashedPassword,
+        role: insertUser.role
+      })
+      .returning();
     return user;
   }
 

@@ -7,6 +7,7 @@ import { promisify } from "util";
 import { storage } from "./storage";
 import { User as SelectUser, forgotPasswordSchema, resetPasswordSchema } from "@shared/schema";
 import { sendPasswordResetEmail } from "./email";
+import { createResetPasswordUrl } from "./utils/url";
 
 declare global {
   namespace Express {
@@ -128,10 +129,11 @@ export function setupAuth(app: Express) {
         
         // In development mode, provide the reset token in the console for testing
         if (process.env.NODE_ENV === 'development') {
+          const resetUrl = createResetPasswordUrl(resetToken);
           console.log('='.repeat(60));
           console.log('PASSWORD RESET TOKEN (Development Mode):');
           console.log(`User: ${user.username} (${user.email})`);
-          console.log(`Reset URL: http://localhost:5000/reset-password?token=${resetToken}`);
+          console.log(`Reset URL: ${resetUrl}`);
           console.log('='.repeat(60));
         }
         
@@ -155,7 +157,7 @@ export function setupAuth(app: Express) {
         };
         
         if (process.env.NODE_ENV === 'development') {
-          response.resetUrl = `http://localhost:5000/reset-password?token=${resetToken}`;
+          response.resetUrl = createResetPasswordUrl(resetToken);
           response.devNote = "Email service unavailable. Use the resetUrl above for testing.";
         }
         

@@ -32,7 +32,7 @@ export default function ForgotPasswordPage() {
   const [, setLocation] = useLocation();
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [devResetUrl, setDevResetUrl] = useState<string | null>(null);
+  const [devResetUrl, setDevResetUrl] = useState<string | undefined>(undefined);
   const { toast } = useToast();
 
   const form = useForm<FormValues>({

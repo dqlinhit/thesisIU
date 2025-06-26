@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { createResetPasswordUrl, logDetectedUrl } from './utils/url';
 
 // Create reusable transporter object using the default SMTP transport
 const createTransporter = async () => {
@@ -38,9 +39,11 @@ export async function sendPasswordResetEmail(email: string, resetToken: string, 
   try {
     const transporter = await createTransporter();
     
-    // Get the base URL for the reset link
-    const baseUrl = process.env.BASE_URL || 'http://localhost:5000';
-    const resetUrl = `${baseUrl}/reset-password?token=${resetToken}`;
+    // Get the reset password URL using our utility function
+    const resetUrl = createResetPasswordUrl(resetToken);
+    
+    // Log the detected URL for debugging
+    logDetectedUrl();
     
     const mailOptions = {
       from: process.env.FROM_EMAIL || '"Project Management Platform" <noreply@projectmanager.com>',

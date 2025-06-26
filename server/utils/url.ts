@@ -15,7 +15,8 @@ export function getBaseUrl(): string {
 
   // 3. For Replit development, construct from REPL_SLUG and REPL_OWNER
   if (process.env.REPL_SLUG && process.env.REPL_OWNER) {
-    return `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.replit.dev`;
+    // Use the newer Replit domain format
+    return `https://${process.env.REPL_SLUG}--${process.env.REPL_OWNER}.replit.app`;
   }
 
   // 4. Check for other common hosting environment variables
@@ -51,6 +52,23 @@ export function getBaseUrl(): string {
 export function createResetPasswordUrl(token: string): string {
   const baseUrl = getBaseUrl();
   return `${baseUrl}/reset-password?token=${token}`;
+}
+
+/**
+ * Get base URL from HTTP request headers (most reliable method)
+ */
+export function getBaseUrlFromRequest(req: any): string {
+  if (req && req.headers) {
+    const host = req.headers.host;
+    const protocol = req.headers['x-forwarded-proto'] || 
+                    (req.connection && req.connection.encrypted ? 'https' : 'http');
+    
+    if (host) {
+      return `${protocol}://${host}`;
+    }
+  }
+  
+  return getBaseUrl();
 }
 
 /**

@@ -35,15 +35,18 @@ const createTransporter = async () => {
   });
 };
 
-export async function sendPasswordResetEmail(email: string, resetToken: string, username: string) {
+export async function sendPasswordResetEmail(email: string, resetToken: string, username: string, baseUrl?: string) {
   try {
     const transporter = await createTransporter();
     
-    // Get the reset password URL using our utility function
-    const resetUrl = createResetPasswordUrl(resetToken);
+    // Get the reset password URL - use provided baseUrl or detect automatically
+    const resetUrl = baseUrl ? `${baseUrl}/reset-password?token=${resetToken}` : createResetPasswordUrl(resetToken);
     
     // Log the detected URL for debugging
-    logDetectedUrl();
+    console.log(`Reset URL generated: ${resetUrl}`);
+    if (!baseUrl) {
+      logDetectedUrl();
+    }
     
     const mailOptions = {
       from: process.env.FROM_EMAIL || '"Project Management Platform" <noreply@projectmanager.com>',

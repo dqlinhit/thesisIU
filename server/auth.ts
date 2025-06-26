@@ -7,7 +7,7 @@ import { promisify } from "util";
 import { storage } from "./storage";
 import { User as SelectUser, forgotPasswordSchema, resetPasswordSchema } from "@shared/schema";
 import { sendPasswordResetEmail } from "./email";
-import { createResetPasswordUrl } from "./utils/url";
+import { createResetPasswordUrl, getBaseUrlFromRequest } from "./utils/url";
 
 declare global {
   namespace Express {
@@ -121,8 +121,9 @@ export function setupAuth(app: Express) {
         createdAt: new Date(),
       });
 
-      // Send email
-      const emailResult = await sendPasswordResetEmail(user.email, resetToken, user.username);
+      // Send email with correct base URL from request
+      const baseUrl = getBaseUrlFromRequest(req);
+      const emailResult = await sendPasswordResetEmail(user.email, resetToken, user.username, baseUrl);
       
       if (!emailResult.success) {
         console.error('Failed to send password reset email:', emailResult.error);

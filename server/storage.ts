@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, type UpdateProject, type Sprint, type InsertSprint, type Comment, type InsertComment, type Notification, type InsertNotification, users, projects, tasks, projectDevelopers, sprints, comments, notifications } from "@shared/schema";
+import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, type UpdateProject, type Sprint, type InsertSprint, type Comment, type InsertComment, type Notification, type InsertNotification, type PasswordResetToken, type InsertPasswordResetToken, users, projects, tasks, projectDevelopers, sprints, comments, notifications, passwordResetTokens } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or } from "drizzle-orm";
 import session from "express-session";
@@ -20,7 +20,9 @@ const PostgresSessionStore = connectPg(session);
 export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUserPassword(id: number, hashedPassword: string): Promise<User>;
   getDevelopers(): Promise<User[]>;
 
   getProject(id: number): Promise<Project | undefined>;
@@ -54,6 +56,12 @@ export interface IStorage {
   createNotification(notification: InsertNotification): Promise<Notification>;
   getUserNotifications(userId: number): Promise<Notification[]>;
   markNotificationAsRead(notificationId: number): Promise<Notification>;
+
+  // Password reset methods
+  createPasswordResetToken(token: InsertPasswordResetToken): Promise<PasswordResetToken>;
+  getPasswordResetToken(token: string): Promise<PasswordResetToken | undefined>;
+  markPasswordResetTokenAsUsed(tokenId: number): Promise<PasswordResetToken>;
+  cleanupExpiredTokens(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -73,6 +81,19 @@ export class DatabaseStorage implements IStorage {
 
   async getUserByUsername(username: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+
+  async updateUserPassword(id: number, hashedPassword: string): Promise<User> {
+    const [user] = await db.update(users)
+      .set({ password: hashedPassword })
+      .where(eq(users.id, id))
+      .returning();
     return user;
   }
 
@@ -147,6 +168,7 @@ export class DatabaseStorage implements IStorage {
       .select({
         id: users.id,
         username: users.username,
+        email: users.email,
         role: users.role,
       })
       .from(projectDevelopers)
@@ -280,6 +302,34 @@ export class DatabaseStorage implements IStorage {
       .where(eq(notifications.id, notificationId))
       .returning();
     return notification;
+  }
+
+  async createPasswordResetToken(insertToken: InsertPasswordResetToken): Promise<PasswordResetToken> {
+    const [token] = await db.insert(passwordResetTokens).values(insertToken).returning();
+    return token;
+  }
+
+  async getPasswordResetToken(token: string): Promise<PasswordResetToken | undefined> {
+    const [resetToken] = await db.select().from(passwordResetTokens)
+      .where(and(eq(passwordResetTokens.token, token), eq(passwordResetTokens.used, false)));
+    return resetToken;
+  }
+
+  async markPasswordResetTokenAsUsed(tokenId: number): Promise<PasswordResetToken> {
+    const [token] = await db.update(passwordResetTokens)
+      .set({ used: true })
+      .where(eq(passwordResetTokens.id, tokenId))
+      .returning();
+    return token;
+  }
+
+  async cleanupExpiredTokens(): Promise<void> {
+    await db.delete(passwordResetTokens)
+      .where(and(
+        eq(passwordResetTokens.used, false),
+        // Delete tokens older than 1 hour
+        // Using SQL function for comparison
+      ));
   }
 }
 

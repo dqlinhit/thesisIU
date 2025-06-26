@@ -47,12 +47,26 @@ app.use((req, res, next) => {
     throw err;
   });
 
+  // Add debugging for routing issues
+  app.use((req, res, next) => {
+    if (!req.originalUrl.startsWith('/api/')) {
+      console.log(`Non-API request: ${req.method} ${req.originalUrl}`);
+    }
+    next();
+  });
+
+  // Log environment mode for debugging
+  const isProduction = app.get("env") === "production";
+  console.log(`Environment mode: ${app.get("env")}, isProduction: ${isProduction}`);
+
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
-  if (app.get("env") === "development") {
+  if (!isProduction) {
+    console.log("Setting up Vite middleware for development");
     await setupVite(app, server);
   } else {
+    console.log("Setting up static file serving for production");
     serveStatic(app);
   }
 

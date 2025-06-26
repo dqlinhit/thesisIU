@@ -27,7 +27,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/use-auth";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import { insertUserSchema, registerSchema } from "@shared/schema";
 import { Loader2, Eye, EyeOff, Check, X } from "lucide-react";
 import { useState } from "react";
@@ -135,6 +135,13 @@ export default function AuthPage() {
                       )}
                       Login
                     </Button>
+                    <div className="text-center">
+                      <Link href="/forgot-password">
+                        <Button variant="link" className="text-sm">
+                          Forgot your password?
+                        </Button>
+                      </Link>
+                    </div>
                   </form>
                 </Form>
               </TabsContent>

@@ -32,13 +32,14 @@ This is a full-stack project management platform built with Express.js backend a
 ## Key Components
 
 ### Database Schema
-- **Users**: Authentication and role management
+- **Users**: Authentication and role management with email support
 - **Projects**: Project information and ownership
 - **Tasks**: Task management with status, priority, and assignments
 - **Sprints**: Sprint planning with capacity and velocity tracking
 - **Comments**: Task commenting system with mention support
 - **Notifications**: Real-time notification system
 - **Project Developers**: Many-to-many relationship for team assignments
+- **Password Reset Tokens**: Secure token management for password recovery
 
 ### Core Features
 - **Project Management**: Create, update, and manage projects
@@ -47,6 +48,7 @@ This is a full-stack project management platform built with Express.js backend a
 - **Team Collaboration**: Comment system with @mentions and real-time notifications
 - **Real-time Updates**: WebSocket-based live updates for comments and notifications
 - **Role-based Access**: Different permissions for developers and managers
+- **Password Reset**: Secure email-based password recovery with token expiration
 
 ### API Structure
 - RESTful API design with proper HTTP methods
@@ -96,8 +98,17 @@ This is a full-stack project management platform built with Express.js backend a
 - **Database Migrations**: Drizzle Kit for schema management
 - **Environment Variables**: DATABASE_URL and SESSION_SECRET required
 
+## Recent Changes
+- June 26, 2025: Added comprehensive password reset functionality
+  - Email-based password reset with secure tokens
+  - Password reset token database table with expiration
+  - Forgot password and reset password pages
+  - Email service integration with Nodemailer
+  - Updated authentication flow to support email login
+
 ## Changelog
 - June 25, 2025. Initial setup
+- June 26, 2025. Password reset feature implementation
 
 ## User Preferences
 

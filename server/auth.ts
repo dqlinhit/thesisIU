@@ -125,8 +125,23 @@ export function setupAuth(app: Express) {
       
       if (!emailResult.success) {
         console.error('Failed to send password reset email:', emailResult.error);
+        
+        // Provide more detailed error messages based on error type
+        let userMessage = "Failed to send password reset email. Please try again later.";
+        
+        if (emailResult.code === 'CONFIG_ERROR') {
+          userMessage = "Email service is not configured. Please contact support for assistance.";
+        } else if (emailResult.code === 'EAUTH') {
+          userMessage = "Email service authentication failed. Please contact support to resolve this issue.";
+        } else if (emailResult.code === 'ENOTFOUND' || emailResult.code === 'ECONNECTION') {
+          userMessage = "Unable to connect to email service. Please check your internet connection and try again.";
+        } else if (emailResult.error?.includes('Invalid login')) {
+          userMessage = "Email service configuration issue. Please contact support for assistance.";
+        }
+        
         return res.status(500).json({ 
-          message: "Failed to send password reset email. Please try again later." 
+          message: userMessage,
+          technical: process.env.NODE_ENV === 'development' ? emailResult.error : undefined
         });
       }
 

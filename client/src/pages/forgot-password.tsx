@@ -49,10 +49,19 @@ export default function ForgotPasswordPage() {
         title: "Reset Link Sent",
         description: "If an account with that email exists, a password reset link has been sent.",
       });
-    } catch (error) {
+    } catch (error: any) {
+      console.error('Password reset error:', error);
+      let errorMessage = "Failed to send reset email. Please try again.";
+      
+      if (error?.response?.data?.message) {
+        errorMessage = error.response.data.message;
+      } else if (error?.message) {
+        errorMessage = error.message;
+      }
+      
       toast({
-        title: "Error",
-        description: "Failed to send reset email. Please try again.",
+        title: "Email Service Error",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {

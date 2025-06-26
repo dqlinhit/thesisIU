@@ -108,6 +108,7 @@ This is a full-stack project management platform built with Express.js backend a
   - Fixed URL generation to use correct Replit domain format
   - Smart URL detection system that works across hosting environments
   - Password reset emails now contain working URLs: workspace--quanglinhitiu.replit.app
+  - Added explicit server route for /reset-password to handle direct URL access in Replit hosting environment
 
 ## Changelog
 - June 25, 2025. Initial setup

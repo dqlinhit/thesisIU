@@ -49,7 +49,7 @@ app.use((req, res, next) => {
 
   // Add debugging for routing issues
   app.use((req, res, next) => {
-    if (!req.originalUrl.startsWith('/api/')) {
+    if (!req.originalUrl.startsWith('/api/') && !req.originalUrl.startsWith('/src/') && !req.originalUrl.startsWith('/@')) {
       console.log(`Non-API request: ${req.method} ${req.originalUrl}`);
     }
     next();

@@ -519,5 +519,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Add explicit route for reset-password to handle direct URL access
+  app.get("/reset-password", (req, res, next) => {
+    // This ensures the reset password page works when accessed directly
+    // The React router will handle the actual routing on the client side
+    req.url = "/"; // Redirect to root so SPA routing takes over
+    next();
+  });
+
   return httpServer;
 }

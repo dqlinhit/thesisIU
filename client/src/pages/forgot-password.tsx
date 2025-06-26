@@ -24,6 +24,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { DevResetHelper } from "@/components/dev-reset-helper";
 
 type FormValues = z.infer<typeof forgotPasswordSchema>;
 
@@ -31,6 +32,7 @@ export default function ForgotPasswordPage() {
   const [, setLocation] = useLocation();
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [devResetUrl, setDevResetUrl] = useState<string | null>(null);
   const { toast } = useToast();
 
   const form = useForm<FormValues>({
@@ -59,11 +61,22 @@ export default function ForgotPasswordPage() {
         errorMessage = error.message;
       }
       
-      toast({
-        title: "Email Service Error",
-        description: errorMessage,
-        variant: "destructive",
-      });
+      // In development mode, show the reset URL if available
+      if (error?.response?.data?.resetUrl) {
+        console.log('Development reset URL:', error.response.data.resetUrl);
+        setDevResetUrl(error.response.data.resetUrl);
+        toast({
+          title: "Development Mode",
+          description: "Email service unavailable. Reset link shown below.",
+          variant: "default",
+        });
+      } else {
+        toast({
+          title: "Email Service Error",
+          description: errorMessage,
+          variant: "destructive",
+        });
+      }
     } finally {
       setIsLoading(false);
     }
@@ -157,6 +170,12 @@ export default function ForgotPasswordPage() {
                 </Button>
               </form>
             </Form>
+            
+            <DevResetHelper 
+              resetUrl={devResetUrl} 
+              isVisible={!!devResetUrl} 
+            />
+            
             <div className="mt-4 text-center">
               <Link href="/auth">
                 <Button variant="ghost" className="text-sm">

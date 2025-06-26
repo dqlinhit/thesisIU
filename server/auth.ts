@@ -126,6 +126,15 @@ export function setupAuth(app: Express) {
       if (!emailResult.success) {
         console.error('Failed to send password reset email:', emailResult.error);
         
+        // In development mode, provide the reset token in the console for testing
+        if (process.env.NODE_ENV === 'development') {
+          console.log('='.repeat(60));
+          console.log('PASSWORD RESET TOKEN (Development Mode):');
+          console.log(`User: ${user.username} (${user.email})`);
+          console.log(`Reset URL: http://localhost:5000/reset-password?token=${resetToken}`);
+          console.log('='.repeat(60));
+        }
+        
         // Provide more detailed error messages based on error type
         let userMessage = "Failed to send password reset email. Please try again later.";
         
@@ -133,16 +142,24 @@ export function setupAuth(app: Express) {
           userMessage = "Email service is not configured. Please contact support for assistance.";
         } else if (emailResult.code === 'EAUTH') {
           userMessage = "Email service authentication failed. Please contact support to resolve this issue.";
-        } else if (emailResult.code === 'ENOTFOUND' || emailResult.code === 'ECONNECTION') {
-          userMessage = "Unable to connect to email service. Please check your internet connection and try again.";
         } else if (emailResult.error?.includes('Invalid login')) {
           userMessage = "Email service configuration issue. Please contact support for assistance.";
+        } else if (emailResult.code === 'ENOTFOUND' || emailResult.code === 'ECONNECTION') {
+          userMessage = "Unable to connect to email service. Please check your internet connection and try again.";
         }
         
-        return res.status(500).json({ 
+        // In development, add the reset URL to the response for testing
+        const response: any = { 
           message: userMessage,
           technical: process.env.NODE_ENV === 'development' ? emailResult.error : undefined
-        });
+        };
+        
+        if (process.env.NODE_ENV === 'development') {
+          response.resetUrl = `http://localhost:5000/reset-password?token=${resetToken}`;
+          response.devNote = "Email service unavailable. Use the resetUrl above for testing.";
+        }
+        
+        return res.status(500).json(response);
       }
 
       res.status(200).json({ 

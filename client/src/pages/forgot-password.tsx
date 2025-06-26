@@ -64,7 +64,7 @@ export default function ForgotPasswordPage() {
       // In development mode, show the reset URL if available
       if (error?.response?.data?.resetUrl) {
         console.log('Development reset URL:', error.response.data.resetUrl);
-        setDevResetUrl(error.response.data.resetUrl);
+        setDevResetUrl(error.response.data.resetUrl || null);
         toast({
           title: "Development Mode",
           description: "Email service unavailable. Reset link shown below.",

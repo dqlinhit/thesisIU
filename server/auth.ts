@@ -121,8 +121,16 @@ export function setupAuth(app: Express) {
         createdAt: new Date(),
       });
 
-      // Send email with correct base URL from request
-      const baseUrl = getBaseUrlFromRequest(req);
+      // Determine correct base URL - prioritize actual domain detection
+      let baseUrl = getBaseUrlFromRequest(req);
+      
+      // Debug: log request headers to understand the actual domain
+      console.log('Request headers for URL detection:');
+      console.log('Host:', req.headers.host);
+      console.log('X-Forwarded-Host:', req.headers['x-forwarded-host']);
+      console.log('X-Forwarded-Proto:', req.headers['x-forwarded-proto']);
+      console.log('Detected base URL:', baseUrl);
+
       const emailResult = await sendPasswordResetEmail(user.email, resetToken, user.username, baseUrl);
       
       if (!emailResult.success) {

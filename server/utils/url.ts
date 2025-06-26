@@ -60,10 +60,11 @@ export function createResetPasswordUrl(token: string): string {
 export function getBaseUrlFromRequest(req: any): string {
   if (req && req.headers) {
     const host = req.headers.host;
+    // For Replit, always use HTTPS for external URLs
     const protocol = req.headers['x-forwarded-proto'] || 
-                    (req.connection && req.connection.encrypted ? 'https' : 'http');
+                    (host && host.includes('.replit.') ? 'https' : 'http');
     
-    if (host) {
+    if (host && !host.includes('localhost')) {
       return `${protocol}://${host}`;
     }
   }

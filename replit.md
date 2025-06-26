@@ -105,6 +105,9 @@ This is a full-stack project management platform built with Express.js backend a
   - Forgot password and reset password pages
   - Email service integration with Nodemailer
   - Updated authentication flow to support email login
+  - Fixed URL generation to use correct Replit domain format
+  - Smart URL detection system that works across hosting environments
+  - Password reset emails now contain working URLs: workspace--quanglinhitiu.replit.app
 
 ## Changelog
 - June 25, 2025. Initial setup

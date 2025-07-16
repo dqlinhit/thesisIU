@@ -388,4 +388,16 @@ export function setupAuth(app: Express) {
       res.status(500).json({ message: "Failed to resend verification email" });
     }
   });
+
+  // Test email endpoint for debugging
+  app.post("/api/test-email", async (req, res) => {
+    try {
+      const { testEmailConnection } = await import("./email");
+      const result = await testEmailConnection();
+      res.json(result);
+    } catch (error) {
+      console.error('Test email error:', error);
+      res.status(500).json({ error: "Failed to test email connection" });
+    }
+  });
 }

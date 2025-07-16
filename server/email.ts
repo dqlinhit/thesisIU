@@ -3,8 +3,18 @@ import { createResetPasswordUrl, logDetectedUrl } from './utils/url';
 
 // Create reusable transporter object using the default SMTP transport
 const createTransporter = async () => {
+  // Log environment variables for debugging (without exposing sensitive data)
+  console.log('Email configuration check:');
+  console.log('SMTP_USER exists:', !!process.env.SMTP_USER, 'length:', process.env.SMTP_USER ? process.env.SMTP_USER.length : 0);
+  console.log('SMTP_PASS exists:', !!process.env.SMTP_PASS, 'length:', process.env.SMTP_PASS ? process.env.SMTP_PASS.length : 0);
+  console.log('SMTP_HOST:', process.env.SMTP_HOST || 'not set');
+  console.log('SMTP_PORT:', process.env.SMTP_PORT || 'not set');
+  console.log('FROM_EMAIL:', process.env.FROM_EMAIL || 'not set');
+
   // For development without SMTP credentials, create test account
-  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+  if (!process.env.SMTP_USER || !process.env.SMTP_PASS || 
+      process.env.SMTP_USER.trim() === '' || process.env.SMTP_PASS.trim() === '') {
+    console.log('SMTP credentials not found, using Ethereal test email service');
     try {
       const testAccount = await nodemailer.createTestAccount();
       console.log('Using test email account:', testAccount.user);
@@ -24,15 +34,27 @@ const createTransporter = async () => {
   }
 
   // Use provided SMTP credentials
-  return nodemailer.createTransport({
+  console.log('Using configured SMTP credentials');
+  const transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST || 'smtp.gmail.com',
     port: parseInt(process.env.SMTP_PORT || '587'),
-    secure: false, // true for 465, false for other ports
+    secure: process.env.SMTP_PORT === '465', // true for 465, false for other ports
     auth: {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS
     }
   });
+
+  // Test the connection
+  try {
+    await transporter.verify();
+    console.log('SMTP connection verified successfully');
+  } catch (error) {
+    console.error('SMTP connection failed:', error);
+    throw new Error('SMTP configuration is invalid. Please check your email credentials.');
+  }
+
+  return transporter;
 };
 
 export async function sendPasswordResetEmail(email: string, resetToken: string, username: string, baseUrl?: string) {

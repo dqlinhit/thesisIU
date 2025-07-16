@@ -234,8 +234,8 @@ export const insertTaskSchema = createInsertSchema(tasks).extend({
   sprintId: z.number().nullable().optional(),
 });
 
-export const updateProjectSchema = insertProjectSchema.extend({
-  developerIds: z.array(z.number()),
+export const updateProjectSchema = insertProjectSchema.partial().extend({
+  developerIds: z.array(z.number()).optional(),
 });
 
 // Add schemas for new tables

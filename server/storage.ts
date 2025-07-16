@@ -153,13 +153,25 @@ export class DatabaseStorage implements IStorage {
 
   async updateProject(id: number, updateProject: UpdateProject): Promise<Project> {
     const { developerIds, ...projectData } = updateProject;
-    const [project] = await db
-      .update(projects)
-      .set(projectData)
-      .where(eq(projects.id, id))
-      .returning();
+    
+    // Only update project data if there are fields to update
+    let project;
+    if (Object.keys(projectData).length > 0) {
+      [project] = await db
+        .update(projects)
+        .set(projectData)
+        .where(eq(projects.id, id))
+        .returning();
+    } else {
+      // If no project data to update, just get the current project
+      [project] = await db.select().from(projects).where(eq(projects.id, id));
+    }
 
-    await this.updateProjectDevelopers(id, developerIds);
+    // Update developers if developerIds is provided
+    if (developerIds !== undefined) {
+      await this.updateProjectDevelopers(id, developerIds);
+    }
+    
     return project;
   }
 

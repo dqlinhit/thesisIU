@@ -364,11 +364,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!project) return res.status(404).send("Project not found");
     if (project.ownerId !== req.user.id) return res.sendStatus(403);
 
+    console.log('Update project request body:', req.body);
+    
     const parsed = updateProjectSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).send(parsed.error.message);
+    if (!parsed.success) {
+      console.log('Update project validation error:', parsed.error);
+      return res.status(400).json({ error: parsed.error.message });
+    }
 
-    const updatedProject = await storage.updateProject(project.id, parsed.data);
-    res.json(updatedProject);
+    try {
+      const updatedProject = await storage.updateProject(project.id, parsed.data);
+      res.json(updatedProject);
+    } catch (error) {
+      console.error('Error updating project:', error);
+      res.status(500).json({ error: 'Failed to update project' });
+    }
   });
 
   app.post("/api/projects/:projectId/tasks", async (req, res) => {

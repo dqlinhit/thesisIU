@@ -25,11 +25,14 @@ import { ProjectMetrics } from "@/components/dashboard/project-metrics";
 import { Separator } from "@/components/ui/separator";
 import { NotificationsPanel } from "@/components/dashboard/notifications-panel";
 import { TeamManagement } from "@/components/dashboard/team-management";
+import { useState } from "react";
 
 export default function ProjectDetail() {
   const { user, logoutMutation } = useAuth();
   const params = useParams();
   const [, setLocation] = useLocation();
+  const [isTaskDialogOpen, setIsTaskDialogOpen] = useState(false);
+  const [isSprintDialogOpen, setIsSprintDialogOpen] = useState(false);
 
   // Validate and parse projectId
   const projectId = params.projectId ? parseInt(params.projectId) : null;
@@ -150,7 +153,7 @@ export default function ProjectDetail() {
                       <div className="flex gap-2">
                         {user?.role === "manager" && (
                           <>
-                            <Dialog>
+                            <Dialog open={isTaskDialogOpen} onOpenChange={setIsTaskDialogOpen}>
                               <DialogTrigger asChild>
                                 <Button size="sm">
                                   <Plus className="h-4 w-4 mr-2" />
@@ -161,10 +164,14 @@ export default function ProjectDetail() {
                                 <DialogHeader>
                                   <DialogTitle>Create New Task</DialogTitle>
                                 </DialogHeader>
-                                <TaskForm projectId={projectId} developers={developers} />
+                                <TaskForm 
+                                  projectId={projectId} 
+                                  developers={developers}
+                                  onSuccess={() => setIsTaskDialogOpen(false)}
+                                />
                               </DialogContent>
                             </Dialog>
-                            <Dialog>
+                            <Dialog open={isSprintDialogOpen} onOpenChange={setIsSprintDialogOpen}>
                               <DialogTrigger asChild>
                                 <Button size="sm">
                                   <Plus className="h-4 w-4 mr-2" />
@@ -175,7 +182,10 @@ export default function ProjectDetail() {
                                 <DialogHeader>
                                   <DialogTitle>Create New Sprint</DialogTitle>
                                 </DialogHeader>
-                                <SprintForm projectId={projectId} />
+                                <SprintForm 
+                                  projectId={projectId}
+                                  onSuccess={() => setIsSprintDialogOpen(false)}
+                                />
                               </DialogContent>
                             </Dialog>
                           </>

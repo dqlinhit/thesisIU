@@ -119,7 +119,6 @@ export function SprintForm({ projectId, initialData, onSuccess }: SprintFormProp
 
     form.reset();
     onSuccess?.();
-    document.querySelector<HTMLButtonElement>('[aria-label="Close"]')?.click();
   };
 
   const onError = (error: Error) => {

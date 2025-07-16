@@ -61,20 +61,58 @@ export function setupAuth(app: Express) {
   });
 
   app.post("/api/register", async (req, res, next) => {
-    const existingUser = await storage.getUserByUsername(req.body.username);
-    if (existingUser) {
-      return res.status(400).send("Username already exists");
+    try {
+      console.log('Registration request received:', { 
+        username: req.body.username, 
+        email: req.body.email, 
+        role: req.body.role 
+      });
+      
+      // Import and use the registerSchema from shared schema for validation
+      const { registerSchema } = await import("@shared/schema");
+      
+      // Validate the request body
+      const validationResult = registerSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        console.log('Validation failed:', validationResult.error.issues);
+        return res.status(400).json({ 
+          error: "Validation failed", 
+          details: validationResult.error.issues 
+        });
+      }
+
+      const existingUser = await storage.getUserByUsername(req.body.username);
+      if (existingUser) {
+        return res.status(400).json({ error: "Username already exists" });
+      }
+
+      // Check if email is provided and already exists
+      if (req.body.email) {
+        const existingEmail = await storage.getUserByEmail(req.body.email);
+        if (existingEmail) {
+          return res.status(400).json({ error: "Email already exists" });
+        }
+      }
+
+      const user = await storage.createUser({
+        ...req.body,
+        password: await hashPassword(req.body.password),
+      });
+
+      req.login(user, (err) => {
+        if (err) {
+          console.error('Login error after registration:', err);
+          return res.status(500).json({ error: "Failed to log in after registration" });
+        }
+        
+        // Remove password from response
+        const { password, ...userResponse } = user;
+        res.status(201).json(userResponse);
+      });
+    } catch (error) {
+      console.error('Registration error:', error);
+      res.status(500).json({ error: "Internal server error during registration" });
     }
-
-    const user = await storage.createUser({
-      ...req.body,
-      password: await hashPassword(req.body.password),
-    });
-
-    req.login(user, (err) => {
-      if (err) return next(err);
-      res.status(201).json(user);
-    });
   });
 
   app.post("/api/login", passport.authenticate("local"), (req, res) => {

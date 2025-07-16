@@ -8,6 +8,7 @@ import { storage } from "./storage";
 import { User as SelectUser, forgotPasswordSchema, resetPasswordSchema } from "@shared/schema";
 import { sendPasswordResetEmail } from "./email";
 import { createResetPasswordUrl, getBaseUrlFromRequest } from "./utils/url";
+import { z } from "zod";
 
 declare global {
   namespace Express {
@@ -68,11 +69,21 @@ export function setupAuth(app: Express) {
         role: req.body.role 
       });
       
-      // Import and use the registerSchema from shared schema for validation
-      const { registerSchema } = await import("@shared/schema");
+      // Create a simple validation schema for registration that only validates actual fields
+      const registrationValidationSchema = z.object({
+        username: z.string().min(1, "Username is required"),
+        email: z.string().email("Please enter a valid email address").optional(),
+        password: z.string()
+          .min(8, "Password must be at least 8 characters")
+          .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
+          .regex(/[a-z]/, "Password must contain at least one lowercase letter")
+          .regex(/[0-9]/, "Password must contain at least one number")
+          .regex(/[^A-Za-z0-9]/, "Password must contain at least one special character"),
+        role: z.enum(["developer", "manager"]),
+      });
       
-      // Validate the request body
-      const validationResult = registerSchema.safeParse(req.body);
+      // Validate the request body using our custom schema
+      const validationResult = registrationValidationSchema.safeParse(req.body);
       if (!validationResult.success) {
         console.log('Validation failed:', validationResult.error.issues);
         return res.status(400).json({ 

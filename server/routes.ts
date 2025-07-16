@@ -35,10 +35,14 @@ async function createMentionNotification(
       return false; // User not found or is the sender
     }
     
+    // Get task details for better notification content
+    const task = await storage.getTask(taskId);
+    const taskTitle = task ? task.title : "a task";
+    
     // Create notification
     const notification = await storage.createNotification({
       type: "mention",
-      content: content,
+      content: `You were mentioned in "${taskTitle}": ${content}`,
       recipientId: mentionedUser.id,
       senderId: senderId,
       taskId: taskId,
@@ -52,10 +56,9 @@ async function createMentionNotification(
       data: notification
     };
     
-    // Send mention notification to all connected clients
-    // In production, this should be targeted to specific users
+    // Send mention notification only to the specific mentioned user
     clients.forEach((userId, clientSocket) => {
-      if (clientSocket.readyState === WebSocket.OPEN) {
+      if (clientSocket.readyState === WebSocket.OPEN && userId === mentionedUser.id) {
         clientSocket.send(JSON.stringify(notificationMessage));
       }
     });
@@ -170,7 +173,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         const notification = await storage.createNotification({
           type: "task_update",
-          content: `${sender.username} changed task status to ${req.body.status}`,
+          content: `${sender.username} changed "${task.title}" status to ${req.body.status}`,
           recipientId: task.assigneeId,
           senderId: req.user.id,
           taskId: task.id,
@@ -193,11 +196,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         console.log('Broadcasting task status update notification:', message);
 
-        // Send notification to the specific user (assignee) and broadcast to all for real-time updates
+        // Send notification only to the specific user (assignee)
         clients.forEach((userId, clientSocket) => {
-          if (clientSocket.readyState === WebSocket.OPEN) {
-            // Send the notification to all clients for now
-            // TODO: In production, implement proper user-specific targeting
+          if (clientSocket.readyState === WebSocket.OPEN && userId === task.assigneeId) {
             clientSocket.send(JSON.stringify(message));
           }
         });

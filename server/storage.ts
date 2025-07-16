@@ -54,7 +54,7 @@ export interface IStorage {
 
   // New methods for notifications
   createNotification(notification: InsertNotification): Promise<Notification>;
-  getUserNotifications(userId: number): Promise<Notification[]>;
+  getUserNotifications(userId: number): Promise<(Notification & { task?: Task })[]>;
   markNotificationAsRead(notificationId: number): Promise<Notification>;
 
   // Password reset methods
@@ -299,12 +299,41 @@ export class DatabaseStorage implements IStorage {
     return notification;
   }
 
-  async getUserNotifications(userId: number): Promise<Notification[]> {
-    return db
-      .select()
+  async getUserNotifications(userId: number): Promise<(Notification & { task?: Task })[]> {
+    const notifs = await db
+      .select({
+        id: notifications.id,
+        type: notifications.type,
+        content: notifications.content,
+        recipientId: notifications.recipientId,
+        senderId: notifications.senderId,
+        taskId: notifications.taskId,
+        commentId: notifications.commentId,
+        read: notifications.read,
+        createdAt: notifications.createdAt,
+        task: {
+          id: tasks.id,
+          title: tasks.title,
+          description: tasks.description,
+          status: tasks.status,
+          priority: tasks.priority,
+          projectId: tasks.projectId,
+          assigneeId: tasks.assigneeId,
+          storyPoints: tasks.storyPoints,
+          sprintId: tasks.sprintId,
+          dueDate: tasks.dueDate,
+          completedAt: tasks.completedAt,
+        }
+      })
       .from(notifications)
+      .leftJoin(tasks, eq(notifications.taskId, tasks.id))
       .where(eq(notifications.recipientId, userId))
       .orderBy(notifications.createdAt);
+    
+    return notifs.map(notif => ({
+      ...notif,
+      task: notif.task.id ? notif.task : undefined
+    }));
   }
 
   async markNotificationAsRead(notificationId: number): Promise<Notification> {

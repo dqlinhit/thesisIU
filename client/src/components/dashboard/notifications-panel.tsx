@@ -62,7 +62,7 @@ export function NotificationsPanel() {
   }, [user?.id]);
 
   // Fetch notifications
-  const { data: notifications = [] } = useQuery<Notification[]>({
+  const { data: notifications = [] } = useQuery<(Notification & { task?: any })[]>({
     queryKey: ["/api/notifications"],
   });
 
@@ -81,7 +81,7 @@ export function NotificationsPanel() {
     }
   };
 
-  const getNotificationContent = (notification: Notification) => {
+  const getNotificationContent = (notification: any) => {
     // The notification.content already contains the full message
     // No need to add prefixes as they're already included in the server logic
     return notification.content;
@@ -107,7 +107,7 @@ export function NotificationsPanel() {
               {[...notifications].reverse().map((notification) => (
                 <div
                   key={notification.id}
-                  className={`p-3 text-sm rounded-lg ${
+                  className={`p-3 text-sm rounded-lg cursor-pointer ${
                     notification.read
                       ? "bg-muted"
                       : "bg-primary/5 hover:bg-primary/10"
@@ -116,7 +116,12 @@ export function NotificationsPanel() {
                   role="button"
                   tabIndex={0}
                 >
-                  <p>{getNotificationContent(notification)}</p>
+                  <p className="font-medium">{getNotificationContent(notification)}</p>
+                  {notification.task && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Task: {notification.task.title}
+                    </p>
+                  )}
                   <p className="text-xs text-muted-foreground mt-1">
                     {format(new Date(notification.createdAt), "MMM d, yyyy 'at' h:mm a")}
                   </p>

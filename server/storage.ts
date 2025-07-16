@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, type UpdateProject, type Sprint, type InsertSprint, type Comment, type InsertComment, type Notification, type InsertNotification, type PasswordResetToken, type InsertPasswordResetToken, users, projects, tasks, projectDevelopers, sprints, comments, notifications, passwordResetTokens } from "@shared/schema";
+import { type User, type InsertUser, type Project, type InsertProject, type Task, type InsertTask, type UpdateProject, type Sprint, type InsertSprint, type Comment, type InsertComment, type Notification, type InsertNotification, type PasswordResetToken, type InsertPasswordResetToken, type EmailVerificationToken, type InsertEmailVerificationToken, users, projects, tasks, projectDevelopers, sprints, comments, notifications, passwordResetTokens, emailVerificationTokens } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or } from "drizzle-orm";
 import session from "express-session";
@@ -62,6 +62,13 @@ export interface IStorage {
   getPasswordResetToken(token: string): Promise<PasswordResetToken | undefined>;
   markPasswordResetTokenAsUsed(tokenId: number): Promise<PasswordResetToken>;
   cleanupExpiredTokens(): Promise<void>;
+
+  // Email verification methods
+  createEmailVerificationToken(token: InsertEmailVerificationToken): Promise<EmailVerificationToken>;
+  getEmailVerificationToken(token: string): Promise<EmailVerificationToken | undefined>;
+  markEmailVerificationTokenAsUsed(tokenId: number): Promise<EmailVerificationToken>;
+  markUserEmailAsVerified(userId: number): Promise<User>;
+  cleanupExpiredVerificationTokens(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -369,6 +376,46 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         eq(passwordResetTokens.used, false),
         // Delete tokens older than 1 hour
+        // Using SQL function for comparison
+      ));
+  }
+
+  // Email verification methods
+  async createEmailVerificationToken(insertToken: InsertEmailVerificationToken): Promise<EmailVerificationToken> {
+    const [token] = await db.insert(emailVerificationTokens).values(insertToken).returning();
+    return token;
+  }
+
+  async getEmailVerificationToken(token: string): Promise<EmailVerificationToken | undefined> {
+    const [verificationToken] = await db.select().from(emailVerificationTokens)
+      .where(and(eq(emailVerificationTokens.token, token), eq(emailVerificationTokens.used, false)));
+    return verificationToken;
+  }
+
+  async markEmailVerificationTokenAsUsed(tokenId: number): Promise<EmailVerificationToken> {
+    const [token] = await db.update(emailVerificationTokens)
+      .set({ used: true })
+      .where(eq(emailVerificationTokens.id, tokenId))
+      .returning();
+    return token;
+  }
+
+  async markUserEmailAsVerified(userId: number): Promise<User> {
+    const [user] = await db.update(users)
+      .set({ 
+        emailVerified: true, 
+        emailVerifiedAt: new Date() 
+      })
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
+  async cleanupExpiredVerificationTokens(): Promise<void> {
+    await db.delete(emailVerificationTokens)
+      .where(and(
+        eq(emailVerificationTokens.used, false),
+        // Delete tokens older than 24 hours
         // Using SQL function for comparison
       ));
   }

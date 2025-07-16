@@ -6,7 +6,7 @@ import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { storage } from "./storage";
 import { User as SelectUser, forgotPasswordSchema, resetPasswordSchema } from "@shared/schema";
-import { sendPasswordResetEmail } from "./email";
+import { sendPasswordResetEmail, sendEmailVerificationEmail } from "./email";
 import { createResetPasswordUrl, getBaseUrlFromRequest } from "./utils/url";
 import { z } from "zod";
 
@@ -109,6 +109,43 @@ export function setupAuth(app: Express) {
         ...req.body,
         password: await hashPassword(req.body.password),
       });
+
+      // Send email verification if email is provided
+      if (req.body.email) {
+        try {
+          // Generate verification token
+          const verificationToken = randomBytes(32).toString('hex');
+          const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours from now
+
+          // Save verification token to database
+          await storage.createEmailVerificationToken({
+            token: verificationToken,
+            userId: user.id,
+            expiresAt,
+            used: false,
+            createdAt: new Date(),
+          });
+
+          // Send verification email
+          const baseUrl = getBaseUrlFromRequest(req);
+          const emailResult = await sendEmailVerificationEmail(
+            req.body.email,
+            verificationToken,
+            user.username,
+            baseUrl
+          );
+
+          if (!emailResult.success) {
+            console.error('Failed to send verification email:', emailResult.error);
+            // Don't fail registration if email sending fails
+          } else {
+            console.log('Verification email sent successfully');
+          }
+        } catch (error) {
+          console.error('Error in email verification process:', error);
+          // Don't fail registration if email verification setup fails
+        }
+      }
 
       req.login(user, (err) => {
         if (err) {
@@ -264,6 +301,91 @@ export function setupAuth(app: Express) {
     } catch (error) {
       console.error('Reset password error:', error);
       res.status(400).json({ message: "Invalid request data" });
+    }
+  });
+
+  // Email verification endpoint
+  app.get("/api/verify-email", async (req, res) => {
+    try {
+      const token = req.query.token as string;
+      if (!token) {
+        return res.status(400).json({ message: "Verification token is required" });
+      }
+
+      // Find and validate token
+      const verificationToken = await storage.getEmailVerificationToken(token);
+      if (!verificationToken) {
+        return res.status(400).json({ message: "Invalid or expired verification token" });
+      }
+
+      // Check if token is expired
+      if (new Date() > verificationToken.expiresAt) {
+        return res.status(400).json({ message: "Verification token has expired" });
+      }
+
+      // Mark user email as verified
+      await storage.markUserEmailAsVerified(verificationToken.userId);
+
+      // Mark token as used
+      await storage.markEmailVerificationTokenAsUsed(verificationToken.id);
+
+      // Clean up expired tokens
+      await storage.cleanupExpiredVerificationTokens();
+
+      res.status(200).json({ message: "Email has been verified successfully" });
+    } catch (error) {
+      console.error('Email verification error:', error);
+      res.status(400).json({ message: "Invalid request data" });
+    }
+  });
+
+  // Resend verification email endpoint
+  app.post("/api/resend-verification", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "You must be logged in to resend verification email" });
+      }
+
+      const user = req.user;
+      if (user.emailVerified) {
+        return res.status(400).json({ message: "Email is already verified" });
+      }
+
+      if (!user.email) {
+        return res.status(400).json({ message: "No email address associated with this account" });
+      }
+
+      // Generate new verification token
+      const verificationToken = randomBytes(32).toString('hex');
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours from now
+
+      // Save verification token to database
+      await storage.createEmailVerificationToken({
+        token: verificationToken,
+        userId: user.id,
+        expiresAt,
+        used: false,
+        createdAt: new Date(),
+      });
+
+      // Send verification email
+      const baseUrl = getBaseUrlFromRequest(req);
+      const emailResult = await sendEmailVerificationEmail(
+        user.email,
+        verificationToken,
+        user.username,
+        baseUrl
+      );
+
+      if (!emailResult.success) {
+        console.error('Failed to send verification email:', emailResult.error);
+        return res.status(500).json({ message: "Failed to send verification email" });
+      }
+
+      res.status(200).json({ message: "Verification email has been sent" });
+    } catch (error) {
+      console.error('Resend verification error:', error);
+      res.status(500).json({ message: "Failed to resend verification email" });
     }
   });
 }

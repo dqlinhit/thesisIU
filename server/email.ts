@@ -105,6 +105,76 @@ export async function sendPasswordResetEmail(email: string, resetToken: string, 
   }
 }
 
+export async function sendEmailVerificationEmail(email: string, verificationToken: string, username: string, baseUrl?: string) {
+  try {
+    const transporter = await createTransporter();
+    
+    // Get the verification URL - use provided baseUrl or detect automatically
+    const verificationUrl = baseUrl ? `${baseUrl}/verify-email?token=${verificationToken}` : `${createResetPasswordUrl('').replace('/reset-password', '')}/verify-email?token=${verificationToken}`;
+    
+    // Log the generated URL for debugging
+    console.log(`Verification URL generated: ${verificationUrl}`);
+    if (!baseUrl) {
+      logDetectedUrl();
+    }
+    
+    const mailOptions = {
+      from: process.env.FROM_EMAIL || '"Project Management Platform" <noreply@projectmanager.com>',
+      to: email,
+      subject: 'Please verify your email address',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #333;">Welcome to Project Management Platform!</h2>
+          <p>Hello ${username},</p>
+          <p>Thank you for registering with Project Management Platform. To get started, please verify your email address.</p>
+          <p>Click the button below to verify your email:</p>
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${verificationUrl}" style="background-color: #007cba; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px; display: inline-block;">Verify Email Address</a>
+          </div>
+          <p>Or copy and paste this link into your browser:</p>
+          <p style="word-break: break-all; color: #666;">${verificationUrl}</p>
+          <p><strong>This verification link will expire in 24 hours.</strong></p>
+          <p>If you didn't create this account, please ignore this email.</p>
+          <hr style="border: 1px solid #eee; margin: 30px 0;">
+          <p style="color: #666; font-size: 12px;">
+            This is an automated message from Project Management Platform. Please do not reply to this email.
+          </p>
+        </div>
+      `,
+      text: `
+        Welcome to Project Management Platform!
+        
+        Hello ${username},
+        
+        Thank you for registering with Project Management Platform. To get started, please verify your email address.
+        
+        Click this link to verify your email: ${verificationUrl}
+        
+        This verification link will expire in 24 hours.
+        
+        If you didn't create this account, please ignore this email.
+      `
+    };
+    
+    const info = await transporter.sendMail(mailOptions);
+    console.log('Email verification email sent:', info.messageId);
+    
+    // Log preview URL for development (when using Ethereal)
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('Preview URL:', nodemailer.getTestMessageUrl(info));
+    }
+    
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.error('Error sending verification email:', error);
+    return { 
+      success: false, 
+      error: error instanceof Error ? error.message : 'Unknown error',
+      code: error instanceof Error && 'code' in error ? (error as any).code : 'UNKNOWN'
+    };
+  }
+}
+
 export async function testEmailConnection() {
   try {
     const transporter = await createTransporter();

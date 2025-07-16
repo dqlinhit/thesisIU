@@ -7,7 +7,7 @@ import express from 'express';
 import { WebSocketServer, WebSocket } from "ws";
 
 interface WebSocketMessage {
-  type: 'comment' | 'notification';
+  type: 'comment' | 'notification' | 'auth';
   data: any;
 }
 
@@ -52,7 +52,9 @@ async function createMentionNotification(
       data: notification
     };
     
-    clients.forEach((_, clientSocket) => {
+    // Send mention notification to all connected clients
+    // In production, this should be targeted to specific users
+    clients.forEach((userId, clientSocket) => {
       if (clientSocket.readyState === WebSocket.OPEN) {
         clientSocket.send(JSON.stringify(notificationMessage));
       }
@@ -81,14 +83,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Store connected clients with their user IDs
   const clients = new Map<WebSocket, number>();
 
-  wss.on('connection', (socket: WebSocket) => {
-    clients.set(socket, Date.now()); // Temporary ID for testing
+  wss.on('connection', (socket: WebSocket, request) => {
+    // Extract user ID from session or auth token
+    // For now, we'll set a temporary ID and update it when user connects
+    clients.set(socket, 0); // Will be updated when user authenticates
 
     socket.on('message', async (message: string) => {
       try {
         const data: WebSocketMessage = JSON.parse(message.toString());
+        
+        // Handle authentication message to associate socket with user ID
+        if (data.type === 'auth' && data.data.userId) {
+          clients.set(socket, data.data.userId);
+          console.log(`WebSocket client authenticated for user ${data.data.userId}`);
+          return;
+        }
 
-        // Broadcast to all connected clients
+        // Broadcast to all connected clients (for comments and general updates)
         clients.forEach((_, clientSocket) => {
           if (clientSocket.readyState === WebSocket.OPEN) {
             clientSocket.send(JSON.stringify(data));
@@ -182,8 +193,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         console.log('Broadcasting task status update notification:', message);
 
-        clients.forEach((_, clientSocket) => {
+        // Send notification to the specific user (assignee) and broadcast to all for real-time updates
+        clients.forEach((userId, clientSocket) => {
           if (clientSocket.readyState === WebSocket.OPEN) {
+            // Send the notification to all clients for now
+            // TODO: In production, implement proper user-specific targeting
             clientSocket.send(JSON.stringify(message));
           }
         });

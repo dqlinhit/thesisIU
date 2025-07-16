@@ -20,12 +20,19 @@ export function NotificationsPanel() {
 
   // Set up WebSocket connection
   useEffect(() => {
+    if (!user?.id) return;
+    
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const wsUrl = `${protocol}//${window.location.host}/ws`;
     const ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {
       console.log("Connected to WebSocket server");
+      // Send authentication message to associate socket with user
+      ws.send(JSON.stringify({
+        type: 'auth',
+        data: { userId: user.id }
+      }));
     };
 
     ws.onmessage = (event) => {
@@ -75,16 +82,9 @@ export function NotificationsPanel() {
   };
 
   const getNotificationContent = (notification: Notification) => {
-    switch (notification.type) {
-      case "task_update":
-        return `Task status was updated to ${notification.content}`;
-      case "mention":
-        return `You were mentioned in a comment: ${notification.content}`;
-      case "comment":
-        return `New comment on your task: ${notification.content}`;
-      default:
-        return notification.content;
-    }
+    // The notification.content already contains the full message
+    // No need to add prefixes as they're already included in the server logic
+    return notification.content;
   };
 
   return (

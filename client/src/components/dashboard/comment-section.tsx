@@ -50,12 +50,19 @@ export function CommentSection({ taskId }: CommentSectionProps) {
 
   // Set up WebSocket connection
   useEffect(() => {
+    if (!user?.id) return;
+    
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const wsUrl = `${protocol}//${window.location.host}/ws`;
     const ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {
       console.log("Connected to WebSocket server");
+      // Send authentication message to associate socket with user
+      ws.send(JSON.stringify({
+        type: 'auth',
+        data: { userId: user.id }
+      }));
     };
 
     ws.onmessage = (event) => {

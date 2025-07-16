@@ -100,11 +100,10 @@ export default function ProjectDetail() {
         <Card>
           <CardContent className="p-6">
             <Tabs defaultValue="dashboard">
-              <TabsList className="grid w-full grid-cols-4">
+              <TabsList className="grid w-full grid-cols-3">
                 <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
                 <TabsTrigger value="backlog">Backlog & Sprint Board</TabsTrigger>
                 <TabsTrigger value="team">Team</TabsTrigger>
-                <TabsTrigger value="retrospective">Retrospective</TabsTrigger>
               </TabsList>
 
               <TabsContent value="dashboard" className="mt-6">
@@ -217,11 +216,6 @@ export default function ProjectDetail() {
 
               <TabsContent value="team" className="mt-6">
                 <TeamManagement projectId={projectId} />
-              </TabsContent>
-
-              <TabsContent value="retrospective" className="mt-6">
-                <h3 className="text-lg font-semibold mb-4">Project Retrospective</h3>
-                <p className="text-muted-foreground">Retrospective tools coming soon.</p>
               </TabsContent>
             </Tabs>
           </CardContent>

@@ -154,9 +154,6 @@ The application uses the following main entities:
 5. Test your changes locally
 6. Submit a pull request
 
-## 📄 License
-
-This project is licensed under the MIT License. See the [Terms of Service](./client/src/pages/terms-of-service.tsx) and [Privacy Policy](./client/src/pages/privacy-policy.tsx) for more information.
 
 ## 🆘 Support
 
@@ -166,5 +163,3 @@ If you encounter any issues or have questions:
 3. Include steps to reproduce any bugs
 
 ---
-
-**Happy Project Managing! 🎉**
